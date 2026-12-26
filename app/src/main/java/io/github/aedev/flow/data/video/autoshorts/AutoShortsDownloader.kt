@@ -117,7 +117,7 @@ class AutoShortsDownloader
                     if (queued >= wanted) break
                     if (short.id in seen || downloadDao.getDownloadWithItems(short.id) != null) continue
                     val video = describe(short.toVideo())
-                    if (feed.isBlocked(video.channelId, video.title)) continue
+                    if (feed.isBlocked(video.channelId, video.title, video.channelName)) continue
                     if (!AutoShortsPolicy.matchesKeywords(rules.keywords, video.title, video.channelName, video.description)) continue
                     val outcome =
                         try {
