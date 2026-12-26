@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neuro_auto_title">Auto Shorts</string>
+    <string name="neuro_offline_title">Offline Shorts</string>
+    <string name="neuro_mode">Mode</string>
+    <string name="neuro_mode_manual">Manual</string>
+    <string name="neuro_mode_auto">Automatic</string>
+    <string name="neuro_mode_custom">Custom</string>
+    <string name="neuro_mode_manual_help">Nothing downloads unless you tap a button.</string>
+    <string name="neuro_mode_auto_help" formatted="false">Recommended Shorts at 480p on Wi-Fi: up to 5 an hour, 20 a day, 50 kept, battery 30% or more.</string>
+    <string name="neuro_mode_custom_help">You set every rule. 0 means unlimited.</string>
+    <string name="neuro_paused">Pause automatic downloads</string>
+    <string name="neuro_per_hour">Shorts per hour (0 = unlimited)</string>
+    <string name="neuro_per_day">Shorts per day (0 = unlimited)</string>
+    <string name="neuro_max_total">Most Shorts kept on this phone (0 = unlimited)</string>
+    <string name="neuro_interval">Check every (minutes)</string>
+    <string name="neuro_quality">Quality (p), or the nearest available</string>
+    <string name="neuro_data_saver">Data Saver (cap at 360p)</string>
+    <string name="neuro_window">Only between certain hours</string>
+    <string name="neuro_start_hour">Start hour (0–23)</string>
+    <string name="neuro_end_hour">End hour (0–23)</string>
+    <string name="neuro_mobile">Allow mobile data (also turn off Wi-Fi only in Download settings)</string>
+    <string name="neuro_charging">Only while charging</string>
+    <string name="neuro_battery" formatted="false">Minimum battery (%)</string>
+    <string name="neuro_free_space">Keep this much storage free (MB)</string>
+    <string name="neuro_keywords">Only these topics, comma separated (e.g. minecraft, gaming)</string>
+    <string name="neuro_cleanup">Delete watched auto downloads</string>
+    <string name="neuro_cleanup_days">Delete after (days)</string>
+    <string name="neuro_unlimited">Unlimited</string>
+    <string name="neuro_download_now">Download now</string>
+    <string name="neuro_retry_failed">Retry failed Shorts</string>
+    <string name="neuro_stats">Statistics</string>
+    <string name="neuro_stats_queue">Active %1$d · Waiting %2$d · Failed %3$d · Ready %4$d</string>
+    <string name="neuro_stats_usage">Auto queued: %1$d in the last hour, %2$d in the last day</string>
+    <string name="neuro_stats_storage">Auto Shorts use %1$s · %2$s free</string>
+    <string name="neuro_last_run">Last check: %1$s</string>
+    <string name="neuro_background_note">Android may delay background checks, especially with battery saver on. Rules are checked before a download is queued.</string>
+    <string name="neuro_block_manual">Manual mode</string>
+    <string name="neuro_block_paused">Paused</string>
+    <string name="neuro_block_window">Outside the chosen hours</string>
+    <string name="neuro_block_mobile">Waiting for Wi-Fi</string>
+    <string name="neuro_block_charging">Waiting for the charger</string>
+    <string name="neuro_block_battery">Battery too low</string>
+    <string name="neuro_block_storage">Not enough free storage</string>
+    <string name="neuro_block_hourly">Hourly limit reached</string>
+    <string name="neuro_block_daily">Daily limit reached</string>
+    <string name="neuro_block_full">Kept-Shorts limit reached</string>
+    <string name="neuro_filter_all">All</string>
+    <string name="neuro_filter_unwatched">Unwatched</string>
+    <string name="neuro_filter_watched">Watched</string>
+    <string name="neuro_filter_favourites">Favourites</string>
+    <string name="neuro_sort_newest">Newest first</string>
+    <string name="neuro_sort_oldest">Oldest first</string>
+    <string name="neuro_offline_empty">No downloaded Shorts yet. Download one from the Shorts player, or use Auto Shorts.</string>
+    <string name="neuro_offline_no_match">No Shorts match this search or filter.</string>
+    <string name="neuro_back">Back</string>
+    <string name="neuro_search">Search downloads</string>
+    <string name="neuro_play">Play</string>
+    <string name="neuro_play_failed">This file could not be played.</string>
+    <string name="neuro_favourite">Favourite</string>
+    <string name="neuro_like">Like</string>
+    <string name="neuro_dislike">Dislike</string>
+    <string name="neuro_loop">Loop</string>
+    <string name="neuro_delete">Delete</string>
+    <string name="neuro_delete_confirm">Delete this downloaded Short from your phone?</string>
+    <string name="neuro_local_only">Likes are saved on this phone only</string>
+</resources>

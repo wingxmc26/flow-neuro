@@ -1,0 +1,92 @@
+package io.github.aedev.flow.data.video.autoshorts
+
+import android.content.Context
+import android.util.Log
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import io.github.aedev.flow.data.profile.ProfileWork
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.TimeUnit
+
+/** WorkManager persists this schedule, so it survives the app closing and the phone restarting. */
+class AutoShortsWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface Dependencies {
+        fun autoShortsDownloader(): AutoShortsDownloader
+    }
+
+    override suspend fun doWork(): Result {
+        if (!ProfileWork.belongsHere(this)) return Result.success()
+        val downloader =
+            EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java).autoShortsDownloader()
+        return try {
+            downloader.run(manual = inputData.getBoolean(KEY_MANUAL, false))
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("AutoShortsWorker", "Run failed", e)
+            if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+        }
+    }
+
+    companion object {
+        private const val PERIODIC = "auto_shorts_periodic"
+        private const val NOW = "auto_shorts_now"
+        private const val KEY_MANUAL = "manual"
+        private const val MAX_ATTEMPTS = 3
+
+        /** Matches the schedule to [settings]; call after every settings change. */
+        fun apply(
+            context: Context,
+            settings: AutoShortsSettings,
+        ) {
+            val rules = settings.effective()
+            val work = WorkManager.getInstance(context)
+            if (rules.mode == AutoShortsMode.MANUAL || rules.paused) {
+                work.cancelUniqueWork(PERIODIC)
+                return
+            }
+            val constraints =
+                Constraints
+                    .Builder()
+                    .setRequiredNetworkType(if (rules.allowMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
+                    .setRequiresCharging(rules.chargingOnly)
+                    .build()
+            // WorkManager's shortest period is 15 minutes.
+            val request =
+                PeriodicWorkRequestBuilder<AutoShortsWorker>(rules.intervalMinutes.coerceAtLeast(15).toLong(), TimeUnit.MINUTES)
+                    .setConstraints(constraints)
+                    .setInputData(ProfileWork.data(context))
+                    .addTag(ProfileWork.tag(context))
+                    .build()
+            work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
+        }
+
+        fun runNow(context: Context) {
+            val request =
+                OneTimeWorkRequestBuilder<AutoShortsWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setInputData(ProfileWork.data(context, workDataOf(KEY_MANUAL to true)))
+                    .addTag(ProfileWork.tag(context))
+                    .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+        }
+    }
+}

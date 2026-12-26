@@ -1,0 +1,162 @@
+package io.github.aedev.flow.ui.screens.autoshorts
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.aedev.flow.data.local.ViewHistory
+import io.github.aedev.flow.data.local.entity.DownloadItemStatus
+import io.github.aedev.flow.data.local.entity.DownloadWithItems
+import io.github.aedev.flow.data.model.ShortVideo
+import io.github.aedev.flow.data.shorts.ShortsWatchHistory
+import io.github.aedev.flow.data.shorts.isShortComplete
+import io.github.aedev.flow.data.video.VideoDownloadManager
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsPolicy
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsSettings
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsState
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsStore
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsWorker
+import io.github.aedev.flow.data.video.downloader.tags.DownloadKind
+import io.github.aedev.flow.data.video.downloader.work.DownloadController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class OfflineShort(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val thumbnail: String,
+    val path: String,
+    val createdAt: Long,
+    val bytes: Long,
+    val watched: Boolean,
+    val favourite: Boolean,
+    val liked: Boolean?,
+)
+
+data class AutoShortsUi(
+    val state: AutoShortsState = AutoShortsState(),
+    val shorts: List<OfflineShort> = emptyList(),
+    val active: Int = 0,
+    val pending: Int = 0,
+    val failed: Int = 0,
+    val queuedLastHour: Int = 0,
+    val queuedLastDay: Int = 0,
+    val autoBytes: Long = 0L,
+    val freeBytes: Long = 0L,
+    val loaded: Boolean = false,
+)
+
+@HiltViewModel
+class AutoShortsViewModel
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        private val store: AutoShortsStore,
+        private val downloads: VideoDownloadManager,
+        private val controller: DownloadController,
+        private val viewHistory: ViewHistory,
+        private val watchHistory: ShortsWatchHistory,
+    ) : ViewModel() {
+        val ui =
+            combine(store.state, downloads.allDownloads, viewHistory.getVideoHistoryFlow()) { state, rows, _ ->
+                build(state, rows.filter { it.download.kind == DownloadKind.SHORT })
+            }.flowOn(Dispatchers.IO)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), AutoShortsUi())
+
+        private suspend fun build(
+            state: AutoShortsState,
+            rows: List<DownloadWithItems>,
+        ): AutoShortsUi {
+            val now = System.currentTimeMillis()
+            val autoIds = state.log.mapTo(HashSet()) { it.videoId }
+            val finished = rows.filter { it.overallStatus == DownloadItemStatus.COMPLETED }
+            return AutoShortsUi(
+                state = state,
+                shorts =
+                    finished.mapNotNull { row ->
+                        val path = row.primaryFilePath ?: return@mapNotNull null
+                        val id = row.download.videoId
+                        val progress = viewHistory.getWatchProgress(id)
+                        OfflineShort(
+                            id = id,
+                            title = row.download.title,
+                            channel = row.download.uploader,
+                            thumbnail = row.download.thumbnailPath ?: row.download.thumbnailUrl,
+                            path = path,
+                            createdAt = row.download.createdAt,
+                            bytes = row.totalSize,
+                            watched = progress != null && isShortComplete(progress.position, progress.duration),
+                            favourite = id in state.favourites,
+                            liked = state.ratings[id],
+                        )
+                    },
+                active = rows.count { it.overallStatus == DownloadItemStatus.DOWNLOADING },
+                pending =
+                    rows.count {
+                        it.overallStatus == DownloadItemStatus.PENDING || it.overallStatus == DownloadItemStatus.PAUSED
+                    },
+                failed = rows.count { it.overallStatus == DownloadItemStatus.FAILED },
+                queuedLastHour = AutoShortsPolicy.queuedLastHour(state.log, now),
+                queuedLastDay = AutoShortsPolicy.queuedLastDay(state.log, now),
+                autoBytes = finished.filter { it.download.videoId in autoIds }.sumOf { it.totalSize },
+                freeBytes = (context.getExternalFilesDir(null) ?: context.filesDir).usableSpace,
+                loaded = true,
+            )
+        }
+
+        fun change(transform: (AutoShortsSettings) -> AutoShortsSettings) {
+            store.update { it.copy(settings = transform(it.settings)) }
+            AutoShortsWorker.apply(context, store.read().settings)
+        }
+
+        fun downloadNow() = AutoShortsWorker.runNow(context)
+
+        fun retryFailed() {
+            viewModelScope.launch {
+                downloads.allDownloads
+                    .first()
+                    .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus == DownloadItemStatus.FAILED }
+                    .forEach { controller.retry(it.download.videoId) }
+            }
+        }
+
+        fun toggleFavourite(id: String) =
+            store.update { it.copy(favourites = if (id in it.favourites) it.favourites - id else it.favourites + id) }
+
+        /** Tapping the current rating again clears it. */
+        fun rate(
+            id: String,
+            like: Boolean,
+        ) = store.update { it.copy(ratings = if (it.ratings[id] == like) it.ratings - id else it.ratings + (id to like)) }
+
+        fun delete(id: String) {
+            viewModelScope.launch { downloads.deleteDownload(id) }
+        }
+
+        suspend fun savedPosition(id: String): Long {
+            val progress = viewHistory.getWatchProgress(id) ?: return 0L
+            return if (isShortComplete(progress.position, progress.duration)) 0L else progress.position
+        }
+
+        fun saveProgress(
+            short: OfflineShort,
+            positionMs: Long,
+            durationMs: Long,
+        ) {
+            viewModelScope.launch {
+                watchHistory.save(
+                    ShortVideo(id = short.id, thumbnailUrl = short.thumbnail, title = short.title, channelName = short.channel),
+                    positionMs,
+                    durationMs,
+                )
+            }
+        }
+    }
