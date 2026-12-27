@@ -185,6 +185,7 @@ fun NavGraphBuilder.flowAppGraph(
             io.github.aedev.flow.ui.screens.autoshorts.ShortsTab(
                 bottomPadding = LocalFlowBottomInsets.current.barBottom,
                 onOpenSettings = { navController.navigate("autoShorts") },
+                onChannelClick = { channelId -> mediaNavigator.openChannel(channelId) },
                 online = { showDownloads -> shorts(showDownloads) },
             )
         } else {
@@ -560,7 +561,10 @@ fun NavGraphBuilder.flowAppGraph(
     }
 
     page("offlineShorts") {
-        io.github.aedev.flow.ui.screens.autoshorts.OfflineShortsScreen(onBack = { navController.popBackStack() })
+        io.github.aedev.flow.ui.screens.autoshorts.DownloadedShortsScreen(
+            onBack = { navController.popBackStack() },
+            onChannelClick = { channelId -> mediaNavigator.openChannel(channelId) },
+        )
     }
 
     // Saved Shorts Grid

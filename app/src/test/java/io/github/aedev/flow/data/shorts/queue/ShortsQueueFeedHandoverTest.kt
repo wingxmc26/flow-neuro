@@ -27,6 +27,7 @@ class ShortsQueueFeedHandoverTest {
             playerPreferences = preferences,
             handoff = mockk(relaxed = true),
             neuroEngine = mockk(relaxed = true),
+            downloadDao = mockk(relaxed = true),
         )
     }
 

@@ -3,6 +3,7 @@ package io.github.aedev.flow.data.shorts.queue
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.local.dao.DownloadDao
 import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
 import io.github.aedev.flow.data.shorts.ShortsFeedRepository
 import io.github.aedev.flow.data.subscriptions.SubscriptionFeedRepository
@@ -23,6 +24,7 @@ class ShortsQueueLoaderFactory
         private val playerPreferences: PlayerPreferences,
         private val handoff: ShortsQueueHandoff,
         private val neuroEngine: FlowNeuroEngine,
+        private val downloadDao: DownloadDao,
     ) {
         fun create(source: ShortsQueueSource): ShortsQueueController {
             val resolved = resolve(source)
@@ -77,6 +79,10 @@ class ShortsQueueLoaderFactory
 
         private fun loaderFor(source: ShortsQueueSource): ShortsQueueLoader =
             when (source) {
+                is ShortsQueueSource.Downloaded -> {
+                    DownloadedShortsLoader(downloadDao)
+                }
+
                 ShortsQueueSource.Feed -> {
                     AlgorithmicFeedLoader(shortsRepository)
                 }

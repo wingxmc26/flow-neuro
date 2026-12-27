@@ -490,7 +490,9 @@ class ShortsPlayerPool private constructor() {
         player: ExoPlayer,
         streams: ShortsSlotStreams,
     ) {
-        val factory = sharedCache.dataSourceFactory ?: dataSourceFactory ?: return
+        // A file on this phone is read directly; caching it would only store it twice.
+        val local = streams.videoUrl.startsWith("file:") || streams.videoUrl.startsWith("content:")
+        val factory = (if (local) null else sharedCache.dataSourceFactory) ?: dataSourceFactory ?: return
         ShortsMediaSources.load(player, factory, streams)
         player.setPlaybackSpeed(basePlaybackSpeed)
     }

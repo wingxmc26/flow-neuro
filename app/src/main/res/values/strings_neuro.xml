@@ -43,24 +43,9 @@
     <string name="neuro_block_hourly">Hourly limit reached</string>
     <string name="neuro_block_daily">Daily limit reached</string>
     <string name="neuro_block_full">Kept-Shorts limit reached</string>
-    <string name="neuro_filter_all">All</string>
-    <string name="neuro_filter_unwatched">Unwatched</string>
-    <string name="neuro_filter_watched">Watched</string>
-    <string name="neuro_filter_favourites">Favourites</string>
-    <string name="neuro_sort_newest">Newest first</string>
-    <string name="neuro_sort_oldest">Oldest first</string>
     <string name="neuro_offline_empty">No downloaded Shorts yet. Download one from the Shorts player, or use Auto Shorts.</string>
-    <string name="neuro_offline_no_match">No Shorts match this search or filter.</string>
-    <string name="neuro_search">Search downloads</string>
-    <string name="neuro_play">Play</string>
-    <string name="neuro_play_failed">This file could not be played.</string>
-    <string name="neuro_favourite">Favourite</string>
-    <string name="neuro_like">Like</string>
-    <string name="neuro_dislike">Dislike</string>
-    <string name="neuro_loop">Loop</string>
     <string name="neuro_delete">Delete</string>
     <string name="neuro_delete_confirm">Delete this downloaded Short from your phone?</string>
-    <string name="neuro_local_only">Likes are saved on this phone only</string>
     <string name="neuro_count">How many Shorts (empty = Auto, 10)</string>
     <string name="neuro_network">Network</string>
     <string name="neuro_auto">Auto</string>
@@ -75,4 +60,10 @@
     <string name="neuro_download_shorts">Download Shorts</string>
     <string name="neuro_watch_online">Watch online</string>
     <string name="neuro_downloading">Downloading %1$d · Waiting %2$d · Failed %3$d</string>
+    <string name="neuro_clear_watched">Clear watched</string>
+    <string name="neuro_clear_all">Clear all</string>
+    <string name="neuro_count_shorts">Shorts: %1$d</string>
+    <string name="neuro_delete_current">Delete this Short</string>
+    <string name="neuro_clear_watched_confirm">Delete every watched Short from your phone? Liked and saved Shorts are kept.</string>
+    <string name="neuro_clear_all_confirm">Delete all downloaded Shorts, liked and saved ones included, and cancel unfinished downloads?</string>
 </resources>

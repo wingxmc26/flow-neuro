@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.aedev.flow.data.local.LikedVideosRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.local.ViewHistory
 import io.github.aedev.flow.data.local.entity.DownloadItemStatus
 import io.github.aedev.flow.data.local.entity.DownloadWithItems
-import io.github.aedev.flow.data.model.ShortVideo
-import io.github.aedev.flow.data.shorts.ShortsWatchHistory
 import io.github.aedev.flow.data.shorts.isShortComplete
 import io.github.aedev.flow.data.video.VideoDownloadManager
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsNetwork
@@ -39,8 +39,6 @@ data class OfflineShort(
     val createdAt: Long,
     val bytes: Long,
     val watched: Boolean,
-    val favourite: Boolean,
-    val liked: Boolean?,
 )
 
 data class AutoShortsUi(
@@ -65,8 +63,9 @@ class AutoShortsViewModel
         private val downloads: VideoDownloadManager,
         private val controller: DownloadController,
         private val viewHistory: ViewHistory,
-        private val watchHistory: ShortsWatchHistory,
         private val preferences: PlayerPreferences,
+        private val liked: LikedVideosRepository,
+        private val playlists: PlaylistRepository,
     ) : ViewModel() {
         val ui =
             combine(store.state, downloads.allDownloads, viewHistory.getVideoHistoryFlow()) { state, rows, _ ->
@@ -97,8 +96,6 @@ class AutoShortsViewModel
                             createdAt = row.download.createdAt,
                             bytes = row.totalSize,
                             watched = progress != null && isShortComplete(progress.position, progress.duration),
-                            favourite = id in state.favourites,
-                            liked = state.ratings[id],
                         )
                     },
                 active = rows.count { it.overallStatus == DownloadItemStatus.DOWNLOADING },
@@ -151,35 +148,43 @@ class AutoShortsViewModel
             }
         }
 
-        fun toggleFavourite(id: String) =
-            store.update { it.copy(favourites = if (id in it.favourites) it.favourites - id else it.favourites + id) }
-
-        /** Tapping the current rating again clears it. */
-        fun rate(
+        fun delete(
             id: String,
-            like: Boolean,
-        ) = store.update { it.copy(ratings = if (it.ratings[id] == like) it.ratings - id else it.ratings + (id to like)) }
-
-        fun delete(id: String) {
-            viewModelScope.launch { downloads.deleteDownload(id) }
-        }
-
-        suspend fun savedPosition(id: String): Long {
-            val progress = viewHistory.getWatchProgress(id) ?: return 0L
-            return if (isShortComplete(progress.position, progress.duration)) 0L else progress.position
-        }
-
-        fun saveProgress(
-            short: OfflineShort,
-            positionMs: Long,
-            durationMs: Long,
+            onDone: () -> Unit,
         ) {
             viewModelScope.launch {
-                watchHistory.save(
-                    ShortVideo(id = short.id, thumbnailUrl = short.thumbnail, title = short.title, channelName = short.channel),
-                    positionMs,
-                    durationMs,
-                )
+                downloads.deleteDownload(id)
+                onDone()
+            }
+        }
+
+        /** Liked, saved and favourite Shorts are kept: clearing what was watched must not take them with it. */
+        fun clearWatched(onDone: () -> Unit) {
+            viewModelScope.launch {
+                val kept =
+                    store.read().favourites +
+                        liked.getAllLikedVideos().first().map { it.videoId } +
+                        playlists.getSavedShortsFlow().first().map { it.id }
+                ui.value.shorts
+                    .filter { it.watched && it.id !in kept }
+                    .forEach { downloads.deleteDownload(it.id) }
+                onDone()
+            }
+        }
+
+        /** Removes every downloaded Short, favourites included, and drops whatever is still queued. */
+        fun clearAll(onDone: () -> Unit) {
+            AutoShortsWorker.stopNow(context)
+            viewModelScope.launch {
+                downloads.allDownloads
+                    .first()
+                    .filter { it.download.kind == DownloadKind.SHORT }
+                    .forEach {
+                        val id = it.download.videoId
+                        if (it.overallStatus != DownloadItemStatus.COMPLETED) controller.cancel(id)
+                        downloads.deleteDownload(id)
+                    }
+                onDone()
             }
         }
     }

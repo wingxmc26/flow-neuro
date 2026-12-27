@@ -221,6 +221,7 @@ internal fun ShortsReelPage(
             modifier
                 .fillMaxSize()
                 .shortsSheetInset(sheetInsets)
+                .keepScreenOnWhilePlaying(attachedPlayer.takeIf { isActive })
                 .background(PlayerScrim),
     ) {
         if (ambientActive) {

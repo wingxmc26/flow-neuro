@@ -43,6 +43,13 @@ sealed interface ShortsQueueSource {
         override fun encode(): String = if (startVideoId.isBlank()) SUBSCRIPTIONS else "$SUBSCRIPTIONS:$startVideoId"
     }
 
+    /** The Shorts saved on this phone, newest first. Plays without a network and ends where they end. */
+    data class Downloaded(
+        val startVideoId: String = "",
+    ) : ShortsQueueSource {
+        override fun encode(): String = if (startVideoId.isBlank()) DOWNLOADED else "$DOWNLOADED:$startVideoId"
+    }
+
     /** An in-memory list handed over by a shelf. */
     data class Snapshot(
         val token: String,
@@ -57,6 +64,7 @@ sealed interface ShortsQueueSource {
         private const val CHANNEL = "channel"
         private const val SUBSCRIPTIONS = "subs"
         private const val SNAPSHOT = "snap"
+        private const val DOWNLOADED = "downloads"
 
         /**
          * Parses what [encode] produced. Anything unrecognised — including a stale or truncated
@@ -76,6 +84,10 @@ sealed interface ShortsQueueSource {
 
                 SAVED -> {
                     Saved(rest)
+                }
+
+                DOWNLOADED -> {
+                    Downloaded(rest)
                 }
 
                 SUBSCRIPTIONS -> {
@@ -119,6 +131,7 @@ val ShortsQueueSource.openAtVideoId: String?
             is ShortsQueueSource.Channel -> this.startVideoId.takeIf { it.isNotBlank() }
             is ShortsQueueSource.Snapshot -> this.startVideoId.takeIf { it.isNotBlank() }
             is ShortsQueueSource.Saved -> this.startVideoId.takeIf { it.isNotBlank() }
+            is ShortsQueueSource.Downloaded -> this.startVideoId.takeIf { it.isNotBlank() }
             is ShortsQueueSource.Subscriptions -> this.startVideoId.takeIf { it.isNotBlank() }
             ShortsQueueSource.Feed -> null
         }
@@ -141,7 +154,11 @@ val ShortsQueueSource.continuesIntoFeed: Boolean
             is ShortsQueueSource.Subscriptions,
             -> true
 
-            ShortsQueueSource.Feed, is ShortsQueueSource.Saved, is ShortsQueueSource.SeededFeed -> false
+            ShortsQueueSource.Feed,
+            is ShortsQueueSource.Saved,
+            is ShortsQueueSource.SeededFeed,
+            is ShortsQueueSource.Downloaded,
+            -> false
         }
 
 /**
@@ -158,5 +175,6 @@ val ShortsQueueSource.isAlgorithmicFeed: Boolean
             is ShortsQueueSource.Channel,
             is ShortsQueueSource.Saved,
             is ShortsQueueSource.Subscriptions,
+            is ShortsQueueSource.Downloaded,
             -> false
         }

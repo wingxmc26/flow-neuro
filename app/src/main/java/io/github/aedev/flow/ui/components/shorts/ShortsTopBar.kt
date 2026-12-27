@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +41,8 @@ internal fun ShortsTopBar(
     modifier: Modifier = Modifier,
     onSearch: (() -> Unit)? = null,
     onDownloads: (() -> Unit)? = null,
+    onOnline: (() -> Unit)? = null,
+    onMore: (() -> Unit)? = null,
 ) {
     if (!visible) return
 
@@ -66,25 +70,43 @@ internal fun ShortsTopBar(
                 fontWeight = FontWeight.Bold,
                 color = PlayerScrimContent,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(TopBarActionSpacing)) {
-                if (onDownloads != null) {
-                    PlayerPillIconButton(
-                        onClick = onDownloads,
-                        icon = Icons.Rounded.DownloadDone,
-                        contentDescription = stringResource(R.string.neuro_offline_title),
-                        buttonSize = BackButtonSize,
-                        iconSize = BackIconSize,
-                    )
-                }
-                if (onSearch != null) {
-                    PlayerPillIconButton(
-                        onClick = onSearch,
-                        icon = Icons.Rounded.Search,
-                        contentDescription = stringResource(R.string.search),
-                        buttonSize = BackButtonSize,
-                        iconSize = BackIconSize,
-                    )
-                }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(TopBarActionSpacing)) {
+            if (onOnline != null) {
+                PlayerPillIconButton(
+                    onClick = onOnline,
+                    icon = Icons.Rounded.Public,
+                    contentDescription = stringResource(R.string.neuro_watch_online),
+                    buttonSize = BackButtonSize,
+                    iconSize = BackIconSize,
+                )
+            }
+            if (onDownloads != null) {
+                PlayerPillIconButton(
+                    onClick = onDownloads,
+                    icon = Icons.Rounded.DownloadDone,
+                    contentDescription = stringResource(R.string.neuro_offline_title),
+                    buttonSize = BackButtonSize,
+                    iconSize = BackIconSize,
+                )
+            }
+            if (onSearch != null) {
+                PlayerPillIconButton(
+                    onClick = onSearch,
+                    icon = Icons.Rounded.Search,
+                    contentDescription = stringResource(R.string.search),
+                    buttonSize = BackButtonSize,
+                    iconSize = BackIconSize,
+                )
+            }
+            if (onMore != null) {
+                PlayerPillIconButton(
+                    onClick = onMore,
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.cd_more_options),
+                    buttonSize = BackButtonSize,
+                    iconSize = BackIconSize,
+                )
             }
         }
     }

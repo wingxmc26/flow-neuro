@@ -1,5 +1,11 @@
 package io.github.aedev.flow.ui.screens.shorts
 
+import io.github.aedev.flow.data.video.storage.DownloadFiles
+import io.github.aedev.flow.data.video.downloader.tags.DownloadKind
+import io.github.aedev.flow.data.video.VideoDownloadManager
+import io.github.aedev.flow.data.local.entity.DownloadItemStatus
+import java.io.File
+import android.net.Uri
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -70,6 +76,7 @@ class ShortsViewModel
         private val playerPreferences: PlayerPreferences,
         private val videoStats: VideoStatsRecorder,
         private val feedback: VideoFeedbackUseCase,
+        private val downloads: VideoDownloadManager,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(ShortsUiState())
         val uiState: StateFlow<ShortsUiState> = _uiState.asStateFlow()
@@ -281,9 +288,25 @@ class ShortsViewModel
             targetHeight: Int,
             preferredAudioLanguage: String,
         ): ShortPlaybackStreams? {
+            localStreams(videoId)?.let { return it }
             val resolved = streams.resolve(videoId, targetHeight, preferredAudioLanguage) ?: return null
             resolved.details?.let { enricher.applyDetails(videoId, it) }
             return resolved
+        }
+
+        /** A Short already saved on this phone plays from its file, with no request at all. */
+        private suspend fun localStreams(videoId: String): ShortPlaybackStreams? {
+            val row = downloads.getDownloadWithItems(videoId) ?: return null
+            if (row.download.kind != DownloadKind.SHORT || row.overallStatus != DownloadItemStatus.COMPLETED) return null
+            val path = row.primaryFilePath ?: return null
+            val uri =
+                if (DownloadFiles.isDocument(path)) {
+                    path
+                } else {
+                    val file = File(path).takeIf { it.exists() } ?: return null
+                    Uri.fromFile(file).toString()
+                }
+            return ShortPlaybackStreams(videoUrl = uri, audioUrl = null, durationMs = null)
         }
 
         suspend fun availableQualities(videoId: String): List<ShortVideoQuality> = streams.availableQualities(videoId)

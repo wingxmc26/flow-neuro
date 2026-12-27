@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 internal fun ShortsTab(
     bottomPadding: Dp,
     onOpenSettings: () -> Unit,
+    onChannelClick: (String) -> Unit,
     online: @Composable (onShowDownloads: () -> Unit) -> Unit,
     viewModel: AutoShortsViewModel = hiltViewModel(),
 ) {
@@ -26,9 +27,11 @@ internal fun ShortsTab(
     }
     when (downloaded) {
         true ->
-            OfflineShortsScreen(
-                onOnline = { downloaded = false },
+            DownloadedShortsScreen(
+                onBack = { downloaded = false },
+                onChannelClick = onChannelClick,
                 onOpenSettings = onOpenSettings,
+                onOnline = { downloaded = false },
                 bottomPadding = bottomPadding,
                 viewModel = viewModel,
             )
