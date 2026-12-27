@@ -39,6 +39,7 @@ class DownloadPlacement
 
         /** Whether placing [request]'s file copies it (a picked folder) rather than moving it within one volume. */
         suspend fun copiesInto(request: DownloadRequest): Boolean {
+            if (request.isPrivateShort) return false
             val fileType = if (request.wantsAudioOnly) DownloadFileType.AUDIO else DownloadFileType.VIDEO
             return downloads.resolveDestination(fileType, downloads.savedLocation(request.wantsAudioOnly)).exportTreeUri != null
         }
@@ -61,6 +62,11 @@ class DownloadPlacement
                         trackNumber = request.tags.trackNumber.takeIf { collection?.kind?.isMusic == true },
                         trackTotal = request.tags.trackTotal,
                     )
+                // Shorts stay in app storage, which the gallery and file pickers never index.
+                if (request.isPrivateShort) {
+                    val folder = File(context.getExternalFilesDir(null) ?: context.filesDir, SHORTS_DIR)
+                    return@withLock placeInDirectory(staged, folder, collection = null, name = name)
+                }
                 val tree = destination.exportTreeUri
                 val placed =
                     if (tree != null) {
@@ -174,6 +180,10 @@ class DownloadPlacement
             destination: DownloadDestination,
             location: DownloadLocation,
         ): String? = treeAfterRefusedWrite(destination, location) { DownloadFiles.hasTreeAccess(context, it) }
+
+        private companion object {
+            const val SHORTS_DIR = "offline_shorts"
+        }
 
         private suspend fun isTaken(path: String): Boolean = File(path).exists() || downloadDao.existsByFilePath(path)
     }

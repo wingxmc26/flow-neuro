@@ -79,6 +79,10 @@ class AutoShortsWorker(
             work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
+        fun stopNow(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(NOW)
+        }
+
         fun runNow(context: Context) {
             val request =
                 OneTimeWorkRequestBuilder<AutoShortsWorker>()

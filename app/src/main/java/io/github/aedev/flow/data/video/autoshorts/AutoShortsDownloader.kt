@@ -46,43 +46,40 @@ class AutoShortsDownloader
         private val running = Mutex()
 
         /**
-         * One scheduled pass, or with [manual] a "Download now" tap: that skips the mode, schedule
-         * and count limits, but never the network or storage rules.
+         * One scheduled pass, or with [manual] a "Download now" tap: that follows the viewer's count,
+         * quality and network choices instead of the schedule and count limits.
          */
-        suspend fun run(manual: Boolean): AutoShortsAllowance =
+        suspend fun run(manual: Boolean) =
             running.withLock {
                 cleanUp()
                 val state = store.read()
                 val now = System.currentTimeMillis()
-                val allowance = allowanceFor(state, manual, now)
-                store.update { it.copy(lastRunAt = now, lastBlock = allowance.block) }
-                if (allowance.count > 0) queueFromFeed(state, manual, allowance.count)
-                allowance
+                val wanted: Int
+                val height: Int
+                val block: AutoShortsBlock?
+                if (manual) {
+                    val plan = AutoShortsPolicy.manualPlan(state.settings, conditions())
+                    wanted = plan.count
+                    height = plan.height
+                    block = plan.block
+                } else {
+                    val allowance = allowanceFor(state, now)
+                    wanted = allowance.count
+                    height = state.settings.effective().downloadHeight
+                    block = allowance.block
+                }
+                store.update { it.copy(lastRunAt = now, lastBlock = block, lastWanted = wanted, lastQueued = 0) }
+                if (wanted > 0) queueFromFeed(state, height, wanted)
             }
 
         private suspend fun allowanceFor(
             state: AutoShortsState,
-            manual: Boolean,
             now: Long,
         ): AutoShortsAllowance {
-            var rules = state.settings.effective()
-            if (manual) {
-                rules =
-                    rules.copy(
-                        mode = AutoShortsMode.CUSTOM,
-                        paused = false,
-                        windowEnabled = false,
-                        chargingOnly = false,
-                        minBatteryPercent = 0,
-                        maxPerHour = 0,
-                        maxPerDay = 0,
-                        maxOnDevice = 0,
-                    )
-            }
             val onDevice =
                 downloadDao.getAllDownloadsWithItemsOnce().count { it.download.kind == DownloadKind.SHORT }
             return AutoShortsPolicy.allowance(
-                settings = rules,
+                settings = state.settings,
                 conditions = conditions(),
                 log = state.log,
                 onDevice = onDevice,
@@ -103,7 +100,7 @@ class AutoShortsDownloader
 
         private suspend fun queueFromFeed(
             state: AutoShortsState,
-            manual: Boolean,
+            height: Int,
             wanted: Int,
         ) {
             val rules = state.settings.effective()
@@ -112,16 +109,17 @@ class AutoShortsDownloader
             var queued = 0
             var page = feed.openFeed(null)
             var pages = 0
-            while (queued < wanted && page.isNotEmpty() && pages < MAX_PAGES) {
+            while (queued < wanted && page.isNotEmpty() && pages < maxOf(MIN_PAGES, wanted)) {
                 for (short in page) {
                     if (queued >= wanted) break
                     if (short.id in seen || downloadDao.getDownloadWithItems(short.id) != null) continue
-                    val video = describe(short.toVideo())
+                    // The reel is a Short, which keeps it out of the gallery and the video list.
+                    val video = describe(short.toVideo()).copy(isShort = true)
                     if (feed.isBlocked(video.channelId, video.title, video.channelName)) continue
                     if (!AutoShortsPolicy.matchesKeywords(rules.keywords, video.title, video.channelName, video.description)) continue
                     val outcome =
                         try {
-                            queuer.queue(video, false, rules.downloadHeight)
+                            queuer.queue(video, false, height)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -131,14 +129,16 @@ class AutoShortsDownloader
                     if (outcome == QueueOutcome.QUEUED) {
                         queued++
                         seen += video.id
-                        store.update { it.copy(log = it.log + AutoShortsEntry(video.id, System.currentTimeMillis())) }
+                        store.update {
+                            it.copy(log = it.log + AutoShortsEntry(video.id, System.currentTimeMillis()), lastQueued = queued)
+                        }
                         feed.recordShown(video.id)
                     }
                 }
                 pages++
-                if (queued < wanted && pages < MAX_PAGES) page = feed.nextPage()
+                if (queued < wanted && pages < maxOf(MIN_PAGES, wanted)) page = feed.nextPage()
             }
-            Log.d(TAG, "Queued $queued of $wanted Shorts (manual=$manual)")
+            Log.d(TAG, "Queued $queued of $wanted Shorts")
         }
 
         /** Feed reels arrive as an id and a poster; title and channel come from the watch page. */
@@ -172,7 +172,7 @@ class AutoShortsDownloader
 
         private companion object {
             const val TAG = "AutoShortsDownloader"
-            const val MAX_PAGES = 4
+            const val MIN_PAGES = 4
             const val METADATA_TIMEOUT_MS = 8_000L
         }
     }

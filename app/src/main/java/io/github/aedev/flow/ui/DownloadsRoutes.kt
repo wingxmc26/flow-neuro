@@ -42,8 +42,6 @@ internal fun NavGraphBuilder.downloadsRoutes(
                         navController.navigate("playlist/${summary.collection.id}")
                     }
                 },
-                onOpenOfflineShorts = { navController.navigate("offlineShorts") },
-                onOpenAutoShorts = { navController.navigate("autoShorts") },
                 onHomeClick = {
                     navController.navigate("home") {
                         popUpTo("home") { inclusive = true }

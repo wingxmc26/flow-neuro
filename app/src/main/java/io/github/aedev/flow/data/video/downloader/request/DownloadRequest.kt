@@ -37,6 +37,9 @@ data class DownloadRequest(
     val kind: DownloadKind get() = tags.kind
     val isMusic: Boolean get() = tags.kind == DownloadKind.MUSIC
 
+    /** A Short downloaded on its own, not as part of a playlist. */
+    val isPrivateShort: Boolean get() = kind == DownloadKind.SHORT && !wantsAudioOnly && collectionId == null
+
     /** Music is always audio; so is anything asked for as audio only. */
     val wantsAudioOnly: Boolean get() = audioOnly || isMusic
 

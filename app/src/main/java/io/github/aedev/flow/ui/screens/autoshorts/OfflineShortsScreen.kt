@@ -1,6 +1,21 @@
+@file:kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.aedev.flow.ui.screens.autoshorts
 
 import android.net.Uri
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import io.github.aedev.flow.ui.components.shared.FlowFilterChip
+import io.github.aedev.flow.ui.components.videoplayer.controls.PlayerPillIconButton
+import io.github.aedev.flow.ui.theme.PlayerScrim
+import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -19,7 +34,6 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -31,10 +45,7 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -87,11 +98,17 @@ private enum class ShortsFilter(
     FAVOURITES(R.string.neuro_filter_favourites),
 }
 
+private val PillSize = 44.dp
+private val PillIconSize = 24.dp
+
 /** Full screen vertical player over the downloaded Shorts. One ExoPlayer, to stay light on 4 GB phones. */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun OfflineShortsScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onOnline: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
+    bottomPadding: Dp = 0.dp,
     viewModel: AutoShortsViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -99,6 +116,7 @@ internal fun OfflineShortsScreen(
     var filter by rememberSaveable { mutableStateOf(ShortsFilter.ALL) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
     var loop by rememberSaveable { mutableStateOf(true) }
+    var searching by rememberSaveable { mutableStateOf(false) }
 
     // The list is fixed when the viewer changes it, not when watching changes a row, so pages never jump.
     val ids =
@@ -117,56 +135,96 @@ internal fun OfflineShortsScreen(
         }
     val byId = ui.shorts.associateBy { it.id }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(PlayerScrim)) {
         when {
             !ui.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 
             ids.isEmpty() ->
-                Text(
-                    stringResource(if (ui.shorts.isEmpty()) R.string.neuro_offline_empty else R.string.neuro_offline_no_match),
-                    color = Color.White,
+                Column(
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(if (ui.shorts.isEmpty()) R.string.neuro_offline_empty else R.string.neuro_offline_no_match),
+                        color = PlayerScrimContent,
+                    )
+                    if (ui.shorts.isEmpty() && onOpenSettings != null) {
+                        Button(onClick = onOpenSettings, shapes = ButtonDefaults.shapes()) {
+                            Text(stringResource(R.string.neuro_download_shorts))
+                        }
+                    }
+                    if (ui.shorts.isEmpty() && onOnline != null) {
+                        FilledTonalButton(onClick = onOnline, shapes = ButtonDefaults.shapes()) {
+                            Text(stringResource(R.string.neuro_watch_online))
+                        }
+                    }
+                }
 
             else ->
                 key(query, filter, newestFirst) {
-                    ReelPager(ids.mapNotNull { byId[it] }, loop, { loop = !loop }, viewModel)
+                    ReelPager(ids.mapNotNull { byId[it] }, loop, { loop = !loop }, bottomPadding, viewModel)
                 }
         }
 
-        Column(Modifier.statusBarsPadding().padding(horizontal = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Icons.AutoMirrored.Filled.ArrowBack, R.string.neuro_back, onClick = onBack)
+        Column(
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (onBack != null) {
+                    PillButton(Icons.AutoMirrored.Rounded.ArrowBack, R.string.btn_back, onClick = onBack)
+                }
+                Text(
+                    stringResource(R.string.neuro_offline_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = PlayerScrimContent,
+                    modifier = Modifier.weight(1f),
+                )
+                PillButton(Icons.Rounded.Search, R.string.neuro_search) {
+                    searching = !searching
+                    if (!searching) query = ""
+                }
+                if (onOnline != null) PillButton(Icons.Rounded.Public, R.string.neuro_watch_online, onClick = onOnline)
+                if (onOpenSettings != null) PillButton(Icons.Rounded.Tune, R.string.neuro_auto_title, onClick = onOpenSettings)
+            }
+            if (searching) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.neuro_search), color = Color.White) },
+                    placeholder = { Text(stringResource(R.string.neuro_search), color = PlayerScrimContent) },
                     singleLine = true,
                     colors =
                         OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = PlayerScrimContent,
+                            unfocusedTextColor = PlayerScrimContent,
                         ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val colors =
-                    FilterChipDefaults.filterChipColors(
-                        containerColor = Color.Black.copy(alpha = 0.5f),
-                        labelColor = Color.White,
-                    )
                 ShortsFilter.entries.forEach {
-                    FilterChip(selected = it == filter, onClick = { filter = it }, label = { Text(stringResource(it.label)) }, colors = colors)
+                    FlowFilterChip(label = stringResource(it.label), selected = it == filter, onClick = { filter = it })
                 }
-                FilterChip(
+                FlowFilterChip(
+                    label = stringResource(if (newestFirst) R.string.neuro_sort_newest else R.string.neuro_sort_oldest),
                     selected = false,
                     onClick = { newestFirst = !newestFirst },
-                    label = { Text(stringResource(if (newestFirst) R.string.neuro_sort_newest else R.string.neuro_sort_oldest)) },
-                    colors = colors,
+                )
+            }
+            if (ui.active + ui.pending + ui.failed > 0) {
+                Text(
+                    stringResource(R.string.neuro_downloading, ui.active, ui.pending, ui.failed),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PlayerScrimContent,
                 )
             }
         }
@@ -179,6 +237,7 @@ private fun ReelPager(
     shorts: List<OfflineShort>,
     loop: Boolean,
     onToggleLoop: () -> Unit,
+    bottomPadding: Dp,
     viewModel: AutoShortsViewModel,
 ) {
     val context = LocalContext.current
@@ -279,40 +338,44 @@ private fun ReelPager(
                     onRelease = { it.player = null },
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (!playing) Icon(Icons.Filled.PlayArrow, stringResource(R.string.neuro_play), tint = Color.White)
+                if (!playing) Icon(Icons.Filled.PlayArrow, stringResource(R.string.neuro_play), tint = PlayerScrimContent)
             } else {
                 AsyncImage(short.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                if (failed && page == pager.settledPage) Text(stringResource(R.string.neuro_play_failed), color = Color.White)
+                if (failed && page == pager.settledPage) Text(stringResource(R.string.neuro_play_failed), color = PlayerScrimContent)
             }
         }
     }
 
-    Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-        Column(Modifier.align(Alignment.CenterEnd).padding(8.dp)) {
-            IconAction(
+    val bottomInset = if (bottomPadding > 0.dp) Modifier.padding(bottom = bottomPadding) else Modifier.navigationBarsPadding()
+    Box(Modifier.fillMaxSize().then(bottomInset)) {
+        Column(
+            modifier = Modifier.align(Alignment.CenterEnd).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PillButton(
                 if (current.favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 R.string.neuro_favourite,
             ) { viewModel.toggleFavourite(current.id) }
-            IconAction(
+            PillButton(
                 if (current.liked == true) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                 R.string.neuro_like,
             ) { viewModel.rate(current.id, true) }
-            IconAction(
+            PillButton(
                 if (current.liked == false) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
                 R.string.neuro_dislike,
             ) { viewModel.rate(current.id, false) }
-            IconAction(
+            PillButton(
                 Icons.Filled.Loop,
                 R.string.neuro_loop,
-                tint = if (loop) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (loop) MaterialTheme.colorScheme.primary else PlayerScrimContent,
                 onClick = onToggleLoop,
             )
-            IconAction(Icons.Filled.Delete, R.string.neuro_delete) { confirmDelete = true }
+            PillButton(Icons.Filled.Delete, R.string.neuro_delete) { confirmDelete = true }
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
-            Text(current.title, color = Color.White, maxLines = 2)
-            Text(current.channel, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
-            Text(stringResource(R.string.neuro_local_only), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+            Text(current.title, color = PlayerScrimContent, maxLines = 2)
+            Text(current.channel, color = PlayerScrimContent, maxLines = 1)
+            Text(stringResource(R.string.neuro_local_only), color = PlayerScrimContent, style = MaterialTheme.typography.labelSmall)
             LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
@@ -337,11 +400,18 @@ private fun ReelPager(
 }
 
 @Composable
-private fun IconAction(
+private fun PillButton(
     icon: ImageVector,
     @StringRes description: Int,
-    tint: Color = Color.White,
+    tint: Color = PlayerScrimContent,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick) { Icon(icon, stringResource(description), tint = tint) }
+    PlayerPillIconButton(
+        onClick = onClick,
+        icon = icon,
+        contentDescription = stringResource(description),
+        buttonSize = PillSize,
+        iconSize = PillIconSize,
+        contentColor = tint,
+    )
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.ViewHistory
 import io.github.aedev.flow.data.local.entity.DownloadItemStatus
 import io.github.aedev.flow.data.local.entity.DownloadWithItems
@@ -12,6 +13,7 @@ import io.github.aedev.flow.data.model.ShortVideo
 import io.github.aedev.flow.data.shorts.ShortsWatchHistory
 import io.github.aedev.flow.data.shorts.isShortComplete
 import io.github.aedev.flow.data.video.VideoDownloadManager
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsNetwork
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsPolicy
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsSettings
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsState
@@ -64,6 +66,7 @@ class AutoShortsViewModel
         private val controller: DownloadController,
         private val viewHistory: ViewHistory,
         private val watchHistory: ShortsWatchHistory,
+        private val preferences: PlayerPreferences,
     ) : ViewModel() {
         val ui =
             combine(store.state, downloads.allDownloads, viewHistory.getVideoHistoryFlow()) { state, rows, _ ->
@@ -117,7 +120,27 @@ class AutoShortsViewModel
             AutoShortsWorker.apply(context, store.read().settings)
         }
 
-        fun downloadNow() = AutoShortsWorker.runNow(context)
+        fun downloadNow() {
+            viewModelScope.launch {
+                // The download queue has one network rule for the whole app, so an explicit choice sets it.
+                when (store.read().settings.manualNetwork) {
+                    AutoShortsNetwork.WIFI -> preferences.setDownloadOverWifiOnly(true)
+                    AutoShortsNetwork.ANY -> preferences.setDownloadOverWifiOnly(false)
+                    AutoShortsNetwork.AUTO -> Unit
+                }
+                AutoShortsWorker.runNow(context)
+            }
+        }
+
+        fun cancelUnfinished() {
+            AutoShortsWorker.stopNow(context)
+            viewModelScope.launch {
+                downloads.allDownloads
+                    .first()
+                    .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus != DownloadItemStatus.COMPLETED }
+                    .forEach { controller.cancel(it.download.videoId) }
+            }
+        }
 
         fun retryFailed() {
             viewModelScope.launch {

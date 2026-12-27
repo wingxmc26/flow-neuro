@@ -21,6 +21,8 @@ data class AutoShortsState(
     val favourites: Set<String> = emptySet(),
     val lastRunAt: Long = 0L,
     val lastBlock: AutoShortsBlock? = null,
+    val lastWanted: Int = 0,
+    val lastQueued: Int = 0,
 )
 
 /** Everything the auto downloader and the offline player remember, one file per profile. */

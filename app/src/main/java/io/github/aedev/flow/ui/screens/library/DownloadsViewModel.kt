@@ -15,6 +15,7 @@ import io.github.aedev.flow.data.local.entity.DownloadFileType
 import io.github.aedev.flow.data.local.entity.DownloadItemStatus
 import io.github.aedev.flow.data.local.entity.DownloadWithItems
 import io.github.aedev.flow.data.music.DownloadedTrack
+import io.github.aedev.flow.data.video.downloader.tags.DownloadKind
 import io.github.aedev.flow.data.video.DownloadProgressUpdate
 import io.github.aedev.flow.data.video.DownloadRecoveryScanner
 import io.github.aedev.flow.data.video.DownloadedVideo
@@ -157,7 +158,11 @@ class DownloadsViewModel
                         val present = downloads.mapTo(HashSet()) { it.download.videoId }
                         if (!present.containsAll(pending)) pendingDeleteIds.update { it.intersect(present) }
                         val incomplete =
-                            downloads.filter { it.download.videoId !in pending && it.overallStatus != DownloadItemStatus.COMPLETED }
+                            downloads.filter {
+                                it.download.videoId !in pending &&
+                                    it.download.kind != DownloadKind.SHORT &&
+                                    it.overallStatus != DownloadItemStatus.COMPLETED
+                            }
                         _uiState.update { state ->
                             val activeIds = incomplete.mapTo(HashSet()) { it.download.videoId }
                             state.copy(

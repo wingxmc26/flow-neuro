@@ -74,6 +74,7 @@ fun ShortsScreen(
     bottomNavOverlayPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
     onSearch: (() -> Unit)? = null,
+    onDownloads: (() -> Unit)? = null,
     viewModel: ShortsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -319,11 +320,12 @@ fun ShortsScreen(
         }
 
         ShortsTopBar(
-            visible = uiState.shorts.isNotEmpty() && !isInPip,
+            visible = (uiState.shorts.isNotEmpty() || onDownloads != null) && !isInPip,
             showBackButton = source != ShortsQueueSource.Feed,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
             onSearch = onSearch,
+            onDownloads = onDownloads,
         )
 
         if (isInPip) return@BoxWithConstraints

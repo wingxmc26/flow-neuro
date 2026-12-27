@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -86,8 +84,6 @@ fun DownloadsScreen(
     onMusicClick: (List<DownloadedTrack>, Int) -> Unit,
     onOpenCollection: (DownloadCollectionSummary) -> Unit,
     onHomeClick: () -> Unit,
-    onOpenOfflineShorts: () -> Unit = {},
-    onOpenAutoShorts: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
@@ -217,16 +213,7 @@ fun DownloadsScreen(
                         IconButton(onClick = { selectedIds = if (selectedIds.size == shownIds.size) emptySet() else shownIds.toSet() }) {
                             Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.select_all))
                         }
-                    }
-                    if (!selectionMode) {
-                        IconButton(onClick = onOpenOfflineShorts) {
-                            Icon(Icons.Outlined.Slideshow, contentDescription = stringResource(R.string.neuro_offline_title))
-                        }
-                        IconButton(onClick = onOpenAutoShorts) {
-                            Icon(Icons.Outlined.Autorenew, contentDescription = stringResource(R.string.neuro_auto_title))
-                        }
-                    }
-                    if (!selectionMode && shownIds.isNotEmpty()) {
+                    } else if (shownIds.isNotEmpty()) {
                         IconButton(onClick = { selectionMode = true }) {
                             Icon(Icons.Default.Checklist, contentDescription = stringResource(R.string.select_videos))
                         }

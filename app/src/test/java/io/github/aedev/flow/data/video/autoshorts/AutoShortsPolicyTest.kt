@@ -70,4 +70,15 @@ class AutoShortsPolicyTest {
         assertEquals(listOf("old"), AutoShortsPolicy.cleanupCandidates(settings, log, watched, setOf("fav"), now))
         assertTrue(AutoShortsPolicy.cleanupCandidates(custom, log, watched, emptySet(), now).isEmpty())
     }
+
+    @Test
+    fun manualPlanFollowsTheViewersChoices() {
+        val auto = AutoShortsPolicy.manualPlan(AutoShortsSettings(), good)
+        assertEquals(AutoShortsPolicy.AUTO_COUNT, auto.count)
+        assertEquals(480, auto.height)
+        val mobile = good.copy(metered = true)
+        assertEquals(AutoShortsBlock.MOBILE_DATA, AutoShortsPolicy.manualPlan(AutoShortsSettings(), mobile).block)
+        val chosen = AutoShortsSettings(manualCount = 30, manualHeight = 720, manualNetwork = AutoShortsNetwork.ANY)
+        assertEquals(ManualPlan(30, 720), AutoShortsPolicy.manualPlan(chosen, mobile))
+    }
 }

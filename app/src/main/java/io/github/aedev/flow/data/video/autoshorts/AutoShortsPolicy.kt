@@ -5,6 +5,16 @@ import kotlinx.serialization.Serializable
 /** MANUAL never downloads on its own, AUTO uses safe defaults, CUSTOM uses every rule below. */
 enum class AutoShortsMode { MANUAL, AUTO, CUSTOM }
 
+/** The network a "download now" tap may use; AUTO follows the automatic rules. */
+enum class AutoShortsNetwork { AUTO, WIFI, ANY }
+
+/** What one "download now" tap does, or why it cannot. */
+data class ManualPlan(
+    val count: Int,
+    val height: Int,
+    val block: AutoShortsBlock? = null,
+)
+
 /** A limit of 0 means unlimited. */
 @Serializable
 data class AutoShortsSettings(
@@ -27,6 +37,10 @@ data class AutoShortsSettings(
     val keywords: String = "",
     val cleanupEnabled: Boolean = false,
     val cleanupAfterDays: Int = 3,
+    /** "Download now" choices; 0 and AUTO let the app decide. */
+    val manualCount: Int = 0,
+    val manualHeight: Int = 0,
+    val manualNetwork: AutoShortsNetwork = AutoShortsNetwork.AUTO,
 ) {
     /** The rules in force: AUTO ignores the custom values but keeps the pause switch. */
     fun effective(): AutoShortsSettings = if (mode == AutoShortsMode.AUTO) AutoShortsSettings(mode = mode, paused = paused) else this
@@ -63,6 +77,9 @@ data class AutoShortsAllowance(
 object AutoShortsPolicy {
     /** Keeps one run small, so a changed condition takes effect by the next one. */
     const val MAX_PER_RUN = 5
+    const val AUTO_COUNT = 10
+    const val MAX_MANUAL = 100
+    private const val AUTO_HEIGHT = 480
     private const val HOUR_MS = 3_600_000L
     private const val DAY_MS = 24 * HOUR_MS
     private const val MB = 1024L * 1024L
@@ -130,6 +147,34 @@ object AutoShortsPolicy {
             count = minOf(count, limit - used)
         }
         return AutoShortsAllowance(count)
+    }
+
+    fun manualPlan(
+        settings: AutoShortsSettings,
+        conditions: DeviceConditions,
+    ): ManualPlan {
+        val count = if (settings.manualCount <= 0) AUTO_COUNT else settings.manualCount.coerceAtMost(MAX_MANUAL)
+        val height =
+            if (settings.manualHeight > 0) {
+                settings.manualHeight
+            } else if (conditions.metered) {
+                AutoShortsSettings.DATA_SAVER_HEIGHT
+            } else {
+                AUTO_HEIGHT
+            }
+        val mobileAllowed =
+            when (settings.manualNetwork) {
+                AutoShortsNetwork.AUTO -> settings.effective().allowMobileData
+                AutoShortsNetwork.WIFI -> false
+                AutoShortsNetwork.ANY -> true
+            }
+        val block =
+            when {
+                conditions.metered && !mobileAllowed -> AutoShortsBlock.MOBILE_DATA
+                conditions.freeBytes < settings.effective().minFreeMb * MB -> AutoShortsBlock.LOW_STORAGE
+                else -> null
+            }
+        return ManualPlan(if (block == null) count else 0, height, block)
     }
 
     /** True when [keywords] is blank or any of them appears in one of [texts]. */

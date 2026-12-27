@@ -25,6 +25,7 @@ import io.github.aedev.flow.data.video.downloader.work.DownloadFailureMemory
 import io.github.aedev.flow.data.video.downloader.work.DownloadStaging
 import io.github.aedev.flow.data.video.downloader.work.DownloadWaitReason
 import io.github.aedev.flow.data.video.downloader.work.DownloadWaits
+import io.github.aedev.flow.data.video.downloader.tags.DownloadKind
 import io.github.aedev.flow.data.video.storage.DownloadDestination
 import io.github.aedev.flow.data.video.storage.DownloadFiles
 import io.github.aedev.flow.data.video.storage.DownloadLocation
@@ -265,7 +266,9 @@ class VideoDownloadManager
                     .map { list ->
                         list
                             .filter { dwi ->
-                                dwi.overallStatus == DownloadItemStatus.COMPLETED &&
+                                // Shorts are listed in the Shorts tab, not with the videos.
+                                dwi.download.kind != DownloadKind.SHORT &&
+                                    dwi.overallStatus == DownloadItemStatus.COMPLETED &&
                                     !dwi.isAudioOnly &&
                                     dwi.primaryFilePath?.let { DownloadFiles.exists(context, it) } == true
                             }.map { toDownloadedVideo(it) }

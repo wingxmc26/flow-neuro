@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui
 
 import androidx.compose.animation.*
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -161,22 +162,34 @@ fun NavGraphBuilder.flowAppGraph(
     ) { backStackEntry ->
         val source = ShortsQueueSource.decode(backStackEntry.arguments?.getString(SHORTS_ROUTE_ARG))
         val isRootTab = source == ShortsQueueSource.Feed
-        ShortsScreen(
-            source = source,
-            bottomNavOverlayPadding = if (isRootTab) LocalFlowBottomInsets.current.barBottom else 0.dp,
-            onBack = {
-                navController.popBackStack()
-            },
-            onChannelClick = { channelId ->
-                mediaNavigator.openChannel(channelId)
-            },
-            onSearch =
-                if (isRootTab && showTopBarSearch()) {
-                    { navController.navigate(searchRoute("", SearchFilter(contentType = ContentType.SHORTS), depth = 1)) }
-                } else {
-                    null
+        val shorts: @Composable ((() -> Unit)?) -> Unit = { onDownloads ->
+            ShortsScreen(
+                source = source,
+                bottomNavOverlayPadding = if (isRootTab) LocalFlowBottomInsets.current.barBottom else 0.dp,
+                onBack = {
+                    navController.popBackStack()
                 },
-        )
+                onChannelClick = { channelId ->
+                    mediaNavigator.openChannel(channelId)
+                },
+                onSearch =
+                    if (isRootTab && showTopBarSearch()) {
+                        { navController.navigate(searchRoute("", SearchFilter(contentType = ContentType.SHORTS), depth = 1)) }
+                    } else {
+                        null
+                    },
+                onDownloads = onDownloads,
+            )
+        }
+        if (isRootTab) {
+            io.github.aedev.flow.ui.screens.autoshorts.ShortsTab(
+                bottomPadding = LocalFlowBottomInsets.current.barBottom,
+                onOpenSettings = { navController.navigate("autoShorts") },
+                online = { showDownloads -> shorts(showDownloads) },
+            )
+        } else {
+            shorts(null)
+        }
     }
 
     page("subscriptions") { backStackEntry ->

@@ -310,7 +310,7 @@ class DownloadRunner
             val mimeType = if (request.wantsAudioOnly) "audio/mp4" else "video/mp4"
             downloadDao.completeItem(itemId, path, placed.fileName, ready.extension, mimeType, ready.quality, size, ready.loudnessGainDb)
             cover?.let { DownloadCovers.save(context, request.videoId, it) }?.let { downloadDao.updateThumbnailPath(request.videoId, it) }
-            if (!DownloadFiles.isDocument(path)) downloads.scanFile(path, mimeType)
+            if (!DownloadFiles.isDocument(path) && !request.isPrivateShort) downloads.scanFile(path, mimeType)
             downloads.emitProgress(DownloadProgressUpdate(request.videoId, itemId, size, size, DownloadItemStatus.COMPLETED))
             notifier.show(
                 request.videoId,
