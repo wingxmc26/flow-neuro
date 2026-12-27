@@ -2,6 +2,15 @@
 
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import io.github.aedev.flow.ui.components.shorts.ShortsDownloadProgress
+import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
+import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,9 +58,9 @@ import io.github.aedev.flow.ui.screens.shorts.ShortsViewModel
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 
-private enum class ClearRequest { CURRENT, WATCHED, ALL }
+private enum class ClearRequest { CURRENT, WATCHED, DISLIKED, ALL }
 
-private const val CLEAR_ROWS = 3
+private const val CLEAR_ROWS = 4
 
 /**
  * The downloaded Shorts in the app's own Shorts player, so they look and behave like the online
@@ -72,8 +81,20 @@ internal fun DownloadedShortsScreen(
     val queue by player.uiState.collectAsStateWithLifecycle()
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var clearRequest by rememberSaveable { mutableStateOf<ClearRequest?>(null) }
-    val source = remember { ShortsQueueSource.Downloaded() }
-    val reload = { player.retry(source) }
+    var source by remember { mutableStateOf(ShortsQueueSource.Downloaded()) }
+
+    fun reload(removed: Set<String> = emptySet()) {
+        // Carry on from the Short being watched, or the next one that survives the delete.
+        val anchor = queue.shorts.drop(queue.currentIndex).firstOrNull { it.id !in removed }?.id.orEmpty()
+        source = ShortsQueueSource.Downloaded(anchor)
+        player.retry(source)
+    }
+
+    val autoDelete = ui.state.settings.deleteDisliked
+    val autoDeletable = ui.shorts.filter { it.disliked && !it.kept }.map { it.id }.toSet()
+    LaunchedEffect(autoDelete, autoDeletable) {
+        if (autoDelete && autoDeletable.isNotEmpty()) viewModel.deleteDisliked(includeKept = false) { reload(autoDeletable) }
+    }
 
     // Rebuilt when the files on the phone no longer match the queue: a download finished or was removed.
     LaunchedEffect(ui.loaded) {
@@ -93,6 +114,13 @@ internal fun DownloadedShortsScreen(
             onOnline = onOnline,
             onMore = { menuOpen = true },
             viewModel = player,
+        )
+
+        ShortsDownloadProgress(
+            done = ui.batchDone,
+            total = ui.batchTotal,
+            color = PlayerScrimContent,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 16.dp, top = 52.dp, end = 16.dp),
         )
 
         if (ui.loaded && ui.shorts.isEmpty()) {
@@ -140,7 +168,12 @@ internal fun DownloadedShortsScreen(
                 },
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp + bottomPadding),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = defaultSheetExpandedHeight())
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 8.dp, bottom = 16.dp + bottomPadding),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (onOpenSettings != null) {
@@ -152,6 +185,21 @@ internal fun DownloadedShortsScreen(
                                 onClick = { sheet.dismiss(onOpenSettings) },
                             )
                         }
+                    }
+                    ShortsDownloadProgress(
+                        done = ui.batchDone,
+                        total = ui.batchTotal,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    FlowRowGroup {
+                        FlowSwitchRow(
+                            leadingIcon = Icons.Rounded.ThumbDown,
+                            title = stringResource(R.string.neuro_auto_delete_disliked),
+                            supportingText = stringResource(R.string.neuro_auto_delete_disliked_help),
+                            checked = autoDelete,
+                            shape = flowRowGroupShape(0, 1),
+                            onCheckedChange = { v -> viewModel.change { it.copy(deleteDisliked = v) } },
+                        )
                     }
                     FlowRowGroup {
                         FlowNavRow(
@@ -178,13 +226,25 @@ internal fun DownloadedShortsScreen(
                             },
                         )
                         FlowNavRow(
+                            leadingIcon = Icons.Rounded.ThumbDownOffAlt,
+                            title = stringResource(R.string.neuro_clear_disliked),
+                            supportingText = stringResource(R.string.neuro_count_shorts, ui.shorts.count { it.disliked }),
+                            enabled = ui.shorts.any { it.disliked },
+                            showChevron = false,
+                            shape = flowRowGroupShape(2, CLEAR_ROWS),
+                            onClick = {
+                                clearRequest = ClearRequest.DISLIKED
+                                sheet.dismiss()
+                            },
+                        )
+                        FlowNavRow(
                             leadingIcon = Icons.Rounded.DeleteSweep,
                             title = stringResource(R.string.neuro_clear_all),
                             supportingText = stringResource(R.string.neuro_count_shorts, ui.shorts.size),
                             enabled = ui.shorts.size + ui.active + ui.pending + ui.failed > 0,
                             showChevron = false,
                             destructive = true,
-                            shape = flowRowGroupShape(2, CLEAR_ROWS),
+                            shape = flowRowGroupShape(3, CLEAR_ROWS),
                             onClick = {
                                 clearRequest = ClearRequest.ALL
                                 sheet.dismiss()
@@ -201,12 +261,14 @@ internal fun DownloadedShortsScreen(
             when (request) {
                 ClearRequest.CURRENT -> R.string.neuro_delete_current
                 ClearRequest.WATCHED -> R.string.neuro_clear_watched
+                ClearRequest.DISLIKED -> R.string.neuro_clear_disliked
                 ClearRequest.ALL -> R.string.neuro_clear_all
             }
         val message =
             when (request) {
                 ClearRequest.CURRENT -> R.string.neuro_delete_confirm
                 ClearRequest.WATCHED -> R.string.neuro_clear_watched_confirm
+                ClearRequest.DISLIKED -> R.string.neuro_clear_disliked_confirm
                 ClearRequest.ALL -> R.string.neuro_clear_all_confirm
             }
         FlowConfirmDialog(
@@ -216,9 +278,19 @@ internal fun DownloadedShortsScreen(
             onConfirm = {
                 clearRequest = null
                 when (request) {
-                    ClearRequest.CURRENT -> queue.shorts.getOrNull(queue.currentIndex)?.let { viewModel.delete(it.id, reload) }
-                    ClearRequest.WATCHED -> viewModel.clearWatched(reload)
-                    ClearRequest.ALL -> viewModel.clearAll(reload)
+                    ClearRequest.CURRENT ->
+                        queue.shorts.getOrNull(queue.currentIndex)?.let { short ->
+                            viewModel.delete(short.id) { reload(setOf(short.id)) }
+                        }
+                    ClearRequest.WATCHED -> {
+                        val removed = ui.shorts.filter { it.watched }.map { it.id }.toSet()
+                        viewModel.clearWatched { reload(removed) }
+                    }
+                    ClearRequest.DISLIKED -> {
+                        val removed = ui.shorts.filter { it.disliked }.map { it.id }.toSet()
+                        viewModel.deleteDisliked(includeKept = true) { reload(removed) }
+                    }
+                    ClearRequest.ALL -> viewModel.clearAll { reload() }
                 }
             },
             onDismiss = {

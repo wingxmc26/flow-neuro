@@ -1,0 +1,37 @@
+package io.github.aedev.flow.ui.components.shorts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.aedev.flow.R
+
+/** "12 / 50" over a bar, while a batch of Shorts is downloading. Draws nothing otherwise. */
+@Composable
+internal fun ShortsDownloadProgress(
+    done: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current,
+) {
+    if (total <= 0) return
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.neuro_progress, done, total),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+        )
+        LinearProgressIndicator(
+            progress = { (done.toFloat() / total).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

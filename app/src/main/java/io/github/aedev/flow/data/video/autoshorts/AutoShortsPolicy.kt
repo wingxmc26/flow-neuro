@@ -37,6 +37,8 @@ data class AutoShortsSettings(
     val keywords: String = "",
     val cleanupEnabled: Boolean = false,
     val cleanupAfterDays: Int = 3,
+    /** Read from the stored settings, not [effective]: it holds in every mode. */
+    val deleteDisliked: Boolean = false,
     /** "Download now" choices; 0 and AUTO let the app decide. */
     val manualCount: Int = 0,
     val manualHeight: Int = 0,

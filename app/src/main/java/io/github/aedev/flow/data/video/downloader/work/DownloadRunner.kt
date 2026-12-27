@@ -1,5 +1,6 @@
 package io.github.aedev.flow.data.video.downloader.work
 
+import io.github.aedev.flow.data.video.storage.ShortsGalleryExporter
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -61,6 +62,7 @@ class DownloadRunner
         private val transfer: DownloadTransfer,
         private val enricher: DownloadMetadataEnricher,
         private val lyrics: DownloadLyrics,
+        private val gallery: ShortsGalleryExporter,
         private val remuxer: Mp4Remuxer,
         private val tagWriter: Mp4TagWriter,
         private val projectionCopier: Mp4ProjectionCopier,
@@ -311,6 +313,7 @@ class DownloadRunner
             downloadDao.completeItem(itemId, path, placed.fileName, ready.extension, mimeType, ready.quality, size, ready.loudnessGainDb)
             cover?.let { DownloadCovers.save(context, request.videoId, it) }?.let { downloadDao.updateThumbnailPath(request.videoId, it) }
             if (!DownloadFiles.isDocument(path) && !request.isPrivateShort) downloads.scanFile(path, mimeType)
+            if (request.isPrivateShort) gallery.exportIfRequested(request.videoId)
             downloads.emitProgress(DownloadProgressUpdate(request.videoId, itemId, size, size, DownloadItemStatus.COMPLETED))
             notifier.show(
                 request.videoId,

@@ -69,7 +69,14 @@ class AutoShortsDownloader
                     block = allowance.block
                 }
                 store.update { it.copy(lastRunAt = now, lastBlock = block, lastWanted = wanted, lastQueued = 0) }
-                if (wanted > 0) queueFromFeed(state, height, wanted)
+                if (wanted > 0) {
+                    store.update { it.copy(batchStartedAt = now, batchWanted = wanted, batchRunning = true) }
+                    try {
+                        queueFromFeed(state, height, wanted)
+                    } finally {
+                        store.update { it.copy(batchRunning = false) }
+                    }
+                }
             }
 
         private suspend fun allowanceFor(
@@ -155,6 +162,7 @@ class AutoShortsDownloader
         /** Deletes watched auto downloads, only when the viewer turned cleanup on. */
         suspend fun cleanUp() {
             val state = store.read()
+            if (state.settings.deleteDisliked) deleteDisliked()
             if (!state.settings.effective().cleanupEnabled) return
             val watchedAt = HashMap<String, Long>()
             state.log.forEach { entry ->
@@ -168,6 +176,16 @@ class AutoShortsDownloader
             AutoShortsPolicy
                 .cleanupCandidates(state.settings, state.log, watchedAt, kept, System.currentTimeMillis())
                 .forEach { downloads.deleteDownload(it) }
+        }
+
+        /** Saved Shorts and favourites are never deleted automatically, whatever their rating. */
+        private suspend fun deleteDisliked() {
+            val kept = store.read().favourites + playlists.getSavedShortsFlow().first().map { it.id }
+            val disliked = liked.dislikedVideoIds() - kept
+            downloadDao
+                .getAllDownloadsWithItemsOnce()
+                .filter { it.download.kind == DownloadKind.SHORT && it.download.videoId in disliked }
+                .forEach { downloads.deleteDownload(it.download.videoId) }
         }
 
         private companion object {

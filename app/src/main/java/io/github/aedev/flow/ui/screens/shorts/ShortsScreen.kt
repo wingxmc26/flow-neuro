@@ -298,6 +298,7 @@ fun ShortsScreen(
                 onNotInterested = { viewModel.notInterested(settingsShort) },
                 onBlockChannel = { viewModel.blockChannel(settingsShort) },
                 onDownload = { scope.launch { settingsSheet.prepareDownload(settingsShort, viewModel) } },
+                onSaveToGallery = { viewModel.saveToGallery(settingsShort) },
                 onDescription = {
                     viewModel.loadShortDescription(settingsShort.id)
                     showDescriptionSheet = true

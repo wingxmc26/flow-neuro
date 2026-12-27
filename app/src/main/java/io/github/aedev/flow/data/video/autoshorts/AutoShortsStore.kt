@@ -23,6 +23,12 @@ data class AutoShortsState(
     val lastBlock: AutoShortsBlock? = null,
     val lastWanted: Int = 0,
     val lastQueued: Int = 0,
+    /** The latest pass that had something to download, for the "12 / 50" bar. */
+    val batchStartedAt: Long = 0L,
+    val batchWanted: Int = 0,
+    val batchRunning: Boolean = false,
+    /** Shorts to copy to the gallery as soon as their download finishes. */
+    val galleryPending: Set<String> = emptySet(),
 )
 
 /** Everything the auto downloader and the offline player remember, one file per profile. */

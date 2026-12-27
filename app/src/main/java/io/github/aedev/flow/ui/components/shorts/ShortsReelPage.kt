@@ -114,6 +114,7 @@ internal fun ShortsReelPage(
     val video = remember(short) { short.toVideo() }
 
     val isLiked by remember(short.id) { viewModel.isVideoLikedState(short.id) }.collectAsState()
+    val isDisliked by remember(short.id) { viewModel.isVideoDislikedState(short.id) }.collectAsState()
     val isSubscribed by remember(short.channelId) { viewModel.isChannelSubscribedState(short.channelId) }.collectAsState()
     val bell = sharedSubscriptionBellViewModel()
     val notifyingChannelIds by bell.notifyingChannelIds.collectAsState()
@@ -401,6 +402,9 @@ internal fun ShortsReelPage(
                     onShareClick = actions.onShareClick,
                     moreLabel = if (style.showRailLabels) stringResource(R.string.cd_more_options) else "",
                     onMoreClick = actions.onMoreClick,
+                    isDisliked = isDisliked,
+                    dislikeLabel = if (style.showRailLabels) stringResource(R.string.neuro_dislike) else "",
+                    onDislikeClick = { viewModel.toggleDislike(short) },
                     channelAvatarUrl = short.channelThumbnailUrl,
                     channelName = short.channelName,
                     isDiscSpinning = isActive && pageState.isPlaying,

@@ -71,6 +71,7 @@ internal fun ShortsSettingsSheet(
     onNotInterested: () -> Unit,
     onBlockChannel: () -> Unit,
     onDownload: () -> Unit,
+    onSaveToGallery: () -> Unit,
     onDescription: () -> Unit,
     onDismiss: () -> Unit,
     expandedHeight: Dp? = null,
@@ -189,6 +190,7 @@ internal fun ShortsSettingsSheet(
                             sheetState.dismiss(onBlockChannel)
                         },
                         onDownload = { sheetState.dismiss(onDownload) },
+                        onSaveToGallery = { sheetState.dismiss(onSaveToGallery) },
                         onDescription = { sheetState.dismiss(onDescription) },
                         onQuality = ::openQuality,
                         onSpeed = { state.page = ShortsSettingsPage.Speed },

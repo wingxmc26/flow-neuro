@@ -1,5 +1,7 @@
 package io.github.aedev.flow.ui.screens.shorts
 
+import io.github.aedev.flow.data.video.storage.ShortsGalleryExporter
+import io.github.aedev.flow.data.video.BackgroundDownloadQueuer
 import io.github.aedev.flow.data.video.storage.DownloadFiles
 import io.github.aedev.flow.data.video.downloader.tags.DownloadKind
 import io.github.aedev.flow.data.video.VideoDownloadManager
@@ -77,6 +79,8 @@ class ShortsViewModel
         private val videoStats: VideoStatsRecorder,
         private val feedback: VideoFeedbackUseCase,
         private val downloads: VideoDownloadManager,
+        private val gallery: ShortsGalleryExporter,
+        private val queuer: BackgroundDownloadQueuer,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(ShortsUiState())
         val uiState: StateFlow<ShortsUiState> = _uiState.asStateFlow()
@@ -331,6 +335,27 @@ class ShortsViewModel
         val shortDescriptionPages: StateFlow<Map<String, VideoDescriptionPage>> = enricher.descriptionPages
 
         suspend fun toggleLike(short: ShortVideo) = engagementState.toggleLike(short)
+
+        fun isVideoDislikedState(videoId: String): StateFlow<Boolean> = engagementState.isDisliked(videoId)
+
+        fun toggleDislike(short: ShortVideo) {
+            viewModelScope.launch { engagementState.toggleDislike(short) }
+        }
+
+        /** Saves the reel to the phone's gallery, downloading it first when it isn't here yet. */
+        fun saveToGallery(short: ShortVideo) {
+            viewModelScope.launch {
+                val saved = gallery.exportOrQueue(short.id)
+                if (saved == null) queuer.queue(short.toVideo().copy(isShort = true))
+                val message =
+                    when (saved) {
+                        true -> R.string.neuro_gallery_saved
+                        false -> R.string.neuro_gallery_failed
+                        null -> R.string.neuro_gallery_queued
+                    }
+                _snackbarMessage.value = ShortsMessage(context.getString(message))
+            }
+        }
 
         suspend fun toggleSubscription(
             channelId: String,

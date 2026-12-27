@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.components.shorts
 
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -23,7 +24,7 @@ import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
 import io.github.aedev.flow.ui.components.shared.flowRowGroupShape
 import io.github.aedev.flow.ui.components.shared.playbackSpeedLabel
 
-private const val THIS_SHORT_ROWS = 5
+private const val THIS_SHORT_ROWS = 6
 private const val VIDEO_ROWS = 2
 private const val PLAYBACK_ROWS = 2
 
@@ -35,6 +36,7 @@ internal fun ShortsSettingsMainPage(
     onNotInterested: () -> Unit,
     onBlockChannel: () -> Unit,
     onDownload: () -> Unit,
+    onSaveToGallery: () -> Unit,
     onDescription: () -> Unit,
     onQuality: () -> Unit,
     onSpeed: () -> Unit,
@@ -76,6 +78,12 @@ internal fun ShortsSettingsMainPage(
             title = stringResource(R.string.description),
             shape = flowRowGroupShape(4, THIS_SHORT_ROWS),
             onClick = onDescription,
+        )
+        FlowNavRow(
+            leadingIcon = Icons.Rounded.PhotoLibrary,
+            title = stringResource(R.string.neuro_save_gallery),
+            shape = flowRowGroupShape(5, THIS_SHORT_ROWS),
+            onClick = onSaveToGallery,
         )
     }
 

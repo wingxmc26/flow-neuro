@@ -60,10 +60,20 @@
     <string name="neuro_download_shorts">Download Shorts</string>
     <string name="neuro_watch_online">Watch online</string>
     <string name="neuro_downloading">Downloading %1$d · Waiting %2$d · Failed %3$d</string>
-    <string name="neuro_clear_watched">Clear watched</string>
-    <string name="neuro_clear_all">Clear all</string>
+    <string name="neuro_clear_watched">Delete fully watched</string>
+    <string name="neuro_clear_all">Delete all</string>
     <string name="neuro_count_shorts">Shorts: %1$d</string>
     <string name="neuro_delete_current">Delete this Short</string>
     <string name="neuro_clear_watched_confirm">Delete every watched Short from your phone? Liked and saved Shorts are kept.</string>
     <string name="neuro_clear_all_confirm">Delete all downloaded Shorts, liked and saved ones included, and cancel unfinished downloads?</string>
+    <string name="neuro_clear_disliked">Delete disliked</string>
+    <string name="neuro_clear_disliked_confirm">Delete every disliked Short from your phone?</string>
+    <string name="neuro_auto_delete_disliked">Auto delete disliked</string>
+    <string name="neuro_auto_delete_disliked_help">Removes a downloaded Short once you dislike it. Saved ones are kept.</string>
+    <string name="neuro_dislike">Dislike</string>
+    <string name="neuro_save_gallery">Save to gallery</string>
+    <string name="neuro_gallery_saved">Saved to gallery, in Movies/Flow</string>
+    <string name="neuro_gallery_failed">Could not save to gallery</string>
+    <string name="neuro_gallery_queued">Downloading. It will be saved to the gallery when done</string>
+    <string name="neuro_progress">Downloaded %1$d / %2$d</string>
 </resources>

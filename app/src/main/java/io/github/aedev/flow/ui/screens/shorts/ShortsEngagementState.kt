@@ -47,6 +47,16 @@ internal class ShortsEngagementState(
                 initialValue = false,
             )
 
+    fun isDisliked(videoId: String): StateFlow<Boolean> =
+        engagement
+            .likeState(videoId)
+            .map { it == "DISLIKED" }
+            .stateIn(
+                scope = scope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = false,
+            )
+
     fun isSubscribed(channelId: String): StateFlow<Boolean> =
         engagement
             .subscriptionState(channelId)
@@ -75,6 +85,15 @@ internal class ShortsEngagementState(
             engagement.removeLike(video.id)
         } else {
             engagement.like(video)
+        }
+    }
+
+    suspend fun toggleDislike(short: ShortVideo) {
+        val video = short.toVideo()
+        if (engagement.likeState(video.id).first() == "DISLIKED") {
+            engagement.removeLike(video.id)
+        } else {
+            engagement.dislike(video.id, signalVideo = video.copy(isShort = true))
         }
     }
 

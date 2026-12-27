@@ -2,6 +2,7 @@
 
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import io.github.aedev.flow.ui.components.shorts.ShortsDownloadProgress
 import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -98,6 +99,7 @@ internal fun AutoShortsScreen(
                 Button(onClick = viewModel::downloadNow, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.neuro_download_now))
                 }
+                ShortsDownloadProgress(done = ui.batchDone, total = ui.batchTotal)
                 if (ui.state.lastRunAt > 0L) {
                     val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ui.state.lastRunAt))
                     Text(
@@ -221,6 +223,18 @@ internal fun AutoShortsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        group(key = "neuro.disliked.rows") {
+            row("neuro.delete_disliked") { shape ->
+                FlowSwitchRow(
+                    title = stringResource(R.string.neuro_auto_delete_disliked),
+                    supportingText = stringResource(R.string.neuro_auto_delete_disliked_help),
+                    checked = settings.deleteDisliked,
+                    shape = shape,
+                    onCheckedChange = { v -> viewModel.change { it.copy(deleteDisliked = v) } },
+                )
             }
         }
 

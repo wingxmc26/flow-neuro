@@ -1,5 +1,7 @@
 package io.github.aedev.flow.ui.components.shorts
 
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -70,6 +72,9 @@ internal fun ShortsActionRail(
     channelAvatarUrl: String,
     channelName: String,
     isDiscSpinning: Boolean,
+    isDisliked: Boolean,
+    dislikeLabel: String,
+    onDislikeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -84,6 +89,13 @@ internal fun ShortsActionRail(
             contentColor = if (isLiked) MaterialTheme.colorScheme.primary else PlayerScrimContent,
             onClick = onLikeClick,
             haptic = null,
+        )
+        ShortsRailAction(
+            icon = if (isDisliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+            label = dislikeLabel,
+            contentDescription = stringResource(R.string.neuro_dislike),
+            contentColor = if (isDisliked) MaterialTheme.colorScheme.primary else PlayerScrimContent,
+            onClick = onDislikeClick,
         )
         ShortsRailAction(
             icon = Icons.Outlined.ChatBubbleOutline,

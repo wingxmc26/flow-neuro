@@ -39,6 +39,9 @@ data class OfflineShort(
     val createdAt: Long,
     val bytes: Long,
     val watched: Boolean,
+    val disliked: Boolean,
+    /** Saved or favourite: never deleted automatically. */
+    val kept: Boolean,
 )
 
 data class AutoShortsUi(
@@ -52,6 +55,9 @@ data class AutoShortsUi(
     val autoBytes: Long = 0L,
     val freeBytes: Long = 0L,
     val loaded: Boolean = false,
+    val batchDone: Int = 0,
+    /** 0 when nothing is being downloaded. */
+    val batchTotal: Int = 0,
 )
 
 @HiltViewModel
@@ -68,7 +74,13 @@ class AutoShortsViewModel
         private val playlists: PlaylistRepository,
     ) : ViewModel() {
         val ui =
-            combine(store.state, downloads.allDownloads, viewHistory.getVideoHistoryFlow()) { state, rows, _ ->
+            combine(
+                store.state,
+                downloads.allDownloads,
+                viewHistory.getVideoHistoryFlow(),
+                liked.getAllLikedVideos(),
+                playlists.getSavedShortsFlow(),
+            ) { state, rows, _, _, _ ->
                 build(state, rows.filter { it.download.kind == DownloadKind.SHORT })
             }.flowOn(Dispatchers.IO)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), AutoShortsUi())
@@ -80,7 +92,21 @@ class AutoShortsViewModel
             val now = System.currentTimeMillis()
             val autoIds = state.log.mapTo(HashSet()) { it.videoId }
             val finished = rows.filter { it.overallStatus == DownloadItemStatus.COMPLETED }
+            val disliked = liked.dislikedVideoIds()
+            val saved = playlists.getSavedShortsFlow().first().mapTo(HashSet()) { it.id }
+            val batch =
+                state.log
+                    .filter { state.batchStartedAt > 0L && it.queuedAt >= state.batchStartedAt }
+                    .mapTo(HashSet()) { it.videoId }
+            val batchRows = rows.filter { it.download.videoId in batch }
+            val batchBusy =
+                state.batchRunning ||
+                    batchRows.any {
+                        it.overallStatus == DownloadItemStatus.PENDING || it.overallStatus == DownloadItemStatus.DOWNLOADING
+                    }
             return AutoShortsUi(
+                batchDone = batchRows.count { it.overallStatus == DownloadItemStatus.COMPLETED },
+                batchTotal = if (!batchBusy) 0 else if (state.batchRunning) state.batchWanted else batch.size,
                 state = state,
                 shorts =
                     finished.mapNotNull { row ->
@@ -96,6 +122,8 @@ class AutoShortsViewModel
                             createdAt = row.download.createdAt,
                             bytes = row.totalSize,
                             watched = progress != null && isShortComplete(progress.position, progress.duration),
+                            disliked = id in disliked,
+                            kept = id in saved || id in state.favourites,
                         )
                     },
                 active = rows.count { it.overallStatus == DownloadItemStatus.DOWNLOADING },
@@ -168,6 +196,17 @@ class AutoShortsViewModel
                 ui.value.shorts
                     .filter { it.watched && it.id !in kept }
                     .forEach { downloads.deleteDownload(it.id) }
+                onDone()
+            }
+        }
+
+        fun deleteDisliked(
+            includeKept: Boolean,
+            onDone: () -> Unit,
+        ) {
+            val ids = ui.value.shorts.filter { it.disliked && (includeKept || !it.kept) }.map { it.id }
+            viewModelScope.launch {
+                ids.forEach { downloads.deleteDownload(it) }
                 onDone()
             }
         }
