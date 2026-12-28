@@ -2,6 +2,10 @@
 
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.VisibilityOff
 import io.github.aedev.flow.ui.components.shorts.ShortsDownloadProgress
 import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
 import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
@@ -81,13 +85,15 @@ internal fun DownloadedShortsScreen(
     val queue by player.uiState.collectAsStateWithLifecycle()
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var clearRequest by rememberSaveable { mutableStateOf<ClearRequest?>(null) }
-    var source by remember { mutableStateOf(ShortsQueueSource.Downloaded()) }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf("") }
+    val unwatchedOnly = ui.state.settings.unwatchedOnly
+    val source = ShortsQueueSource.Downloaded(anchor, unwatchedOnly)
 
     fun reload(removed: Set<String> = emptySet()) {
         // Carry on from the Short being watched, or the next one that survives the delete.
-        val anchor = queue.shorts.drop(queue.currentIndex).firstOrNull { it.id !in removed }?.id.orEmpty()
-        source = ShortsQueueSource.Downloaded(anchor)
-        player.retry(source)
+        anchor = queue.shorts.drop(queue.currentIndex).firstOrNull { it.id !in removed }?.id.orEmpty()
+        player.retry(ShortsQueueSource.Downloaded(anchor, unwatchedOnly))
     }
 
     val autoDelete = ui.state.settings.deleteDisliked
@@ -98,6 +104,7 @@ internal fun DownloadedShortsScreen(
 
     // The player's list follows the files on the phone, so both always count the same Shorts.
     val ids = ui.shorts.map { it.id }.toSet()
+    val playable = ui.shorts.filter { !unwatchedOnly || !it.watched }.map { it.id }.toSet()
     LaunchedEffect(ui.loaded, ids, queue.isLoading) {
         if (!ui.loaded || queue.isLoading) return@LaunchedEffect
         val listed = queue.shorts.map { it.id }.toSet()
@@ -105,12 +112,27 @@ internal fun DownloadedShortsScreen(
         when {
             gone.isNotEmpty() -> reload(gone)
 
-            (ids - listed).isNotEmpty() -> if (listed.isEmpty()) reload() else player.appendDownloaded()
+            (playable - listed).isNotEmpty() -> if (listed.isEmpty()) reload() else player.appendDownloaded(unwatchedOnly)
         }
     }
-    LaunchedEffect(menuOpen, clearRequest) {
+    LaunchedEffect(menuOpen, clearRequest, managing) {
         val pool = ShortsPlayerPool.getInstance()
-        if (menuOpen || clearRequest != null) pool.pause()
+        if (menuOpen || clearRequest != null || managing) pool.pause()
+    }
+
+    // Which Shorts to skip is a stored choice, so nothing plays until it has been read.
+    if (!ui.loaded) {
+        Box(Modifier.fillMaxSize().background(PlayerScrim))
+        return
+    }
+    if (managing) {
+        ManageShortsScreen(
+            shorts = ui.shorts.sortedByDescending { it.createdAt },
+            viewModel = viewModel,
+            onDeleted = { reload(it) },
+            onBack = { managing = false },
+        )
+        return
     }
 
     Box(Modifier.fillMaxSize().background(PlayerScrim)) {
@@ -126,12 +148,28 @@ internal fun DownloadedShortsScreen(
 
         ShortsDownloadProgress(
             done = ui.batchDone,
-            total = ui.batchTotal, busy = ui.batchBusy,
+            total = ui.batchTotal, busy = ui.batchBusy, paused = ui.paused,
             color = PlayerScrimContent,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 16.dp, top = 52.dp, end = 16.dp),
         )
 
-        if (ui.loaded && ui.shorts.isEmpty()) {
+        if (ui.shorts.isNotEmpty() && playable.isEmpty() && queue.shorts.isEmpty()) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.neuro_all_watched), color = PlayerScrimContent, textAlign = TextAlign.Center)
+                Button(
+                    onClick = { viewModel.change { it.copy(unwatchedOnly = false) } },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(R.string.neuro_show_watched))
+                }
+            }
+        }
+
+        if (ui.shorts.isEmpty()) {
             Column(
                 modifier = Modifier.align(Alignment.Center).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -196,9 +234,39 @@ internal fun DownloadedShortsScreen(
                     }
                     ShortsDownloadProgress(
                         done = ui.batchDone,
-                        total = ui.batchTotal, busy = ui.batchBusy,
+                        total = ui.batchTotal, busy = ui.batchBusy, paused = ui.paused,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
+                    FlowRowGroup {
+                        FlowSwitchRow(
+                            leadingIcon = Icons.Rounded.VisibilityOff,
+                            title = stringResource(R.string.neuro_unwatched_only),
+                            checked = unwatchedOnly,
+                            shape = flowRowGroupShape(0, 2),
+                            onCheckedChange = { v -> viewModel.change { it.copy(unwatchedOnly = v) } },
+                        )
+                        FlowNavRow(
+                            leadingIcon = Icons.Rounded.Checklist,
+                            title = stringResource(R.string.neuro_select),
+                            enabled = ui.shorts.isNotEmpty(),
+                            shape = flowRowGroupShape(1, 2),
+                            onClick = {
+                                managing = true
+                                menuOpen = false
+                            },
+                        )
+                    }
+                    if (ui.paused || ui.batchBusy) {
+                        FlowRowGroup {
+                            FlowNavRow(
+                                leadingIcon = if (ui.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                title = stringResource(if (ui.paused) R.string.neuro_resume else R.string.neuro_pause),
+                                showChevron = false,
+                                shape = flowRowGroupShape(0, 1),
+                                onClick = { if (ui.paused) viewModel.resume() else viewModel.pause() },
+                            )
+                        }
+                    }
                     FlowRowGroup {
                         FlowSwitchRow(
                             leadingIcon = Icons.Rounded.ThumbDown,

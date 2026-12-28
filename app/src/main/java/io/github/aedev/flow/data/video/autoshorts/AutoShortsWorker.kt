@@ -88,6 +88,9 @@ class AutoShortsWorker(
             WorkManager.getInstance(context).cancelUniqueWork(NOW)
         }
 
+        /** Carries on looking for the rest of a paused batch. */
+        fun resume(context: Context) = enqueueNow(context, continuing = true)
+
         /** A new tap replaces a batch still being collected. */
         fun runNow(context: Context) = enqueueNow(context, continuing = false)
 

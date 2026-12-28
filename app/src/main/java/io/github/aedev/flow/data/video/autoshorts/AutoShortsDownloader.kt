@@ -1,5 +1,7 @@
 package io.github.aedev.flow.data.video.autoshorts
 
+import io.github.aedev.flow.data.shorts.queue.ChannelShortsLoader
+import io.github.aedev.flow.data.model.ShortVideo
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
@@ -83,8 +85,14 @@ class AutoShortsDownloader
                 }
                 // A scheduled pass between two parts of a large batch must not restart its count.
                 val ownsBatch = manual || !batchInProgress
-                if (ownsBatch && !continuing) {
-                    store.update { it.copy(batchStartedAt = now, batchWanted = wanted, batchRunning = true) }
+                if (ownsBatch) {
+                    store.update {
+                        if (continuing) {
+                            it.copy(batchRunning = true)
+                        } else {
+                            it.copy(batchStartedAt = now, batchWanted = wanted, batchRunning = true, batchPaused = false)
+                        }
+                    }
                 }
                 var more = false
                 try {
@@ -136,8 +144,10 @@ class AutoShortsDownloader
             val seeds = ArrayList<String>()
             var queued = 0
             var dry = 0
-            var page = feed.openFeed(null)
-            while (queued < wanted && dry < MAX_DRY_PAGES) {
+            val channels = state.settings.channelIds.takeIf { it.isNotEmpty() }?.let(::ChannelPages)
+            var page = channels?.next() ?: feed.openFeed(null)
+            // Chosen channels end when their tabs do; the feed is given up after too many pages with nothing new.
+            while (queued < wanted && if (channels != null) page.isNotEmpty() else dry < MAX_DRY_PAGES) {
                 val before = queued
                 val fresh = page.filter { it.id !in seen && downloadDao.getDownloadWithItems(it.id) == null }
                 for (group in fresh.chunked(METADATA_PARALLEL)) {
@@ -172,8 +182,12 @@ class AutoShortsDownloader
                     }
                 }
                 dry = if (queued == before) dry + 1 else 0
-                if (queued >= wanted || dry >= MAX_DRY_PAGES) break
+                if (queued >= wanted || (channels == null && dry >= MAX_DRY_PAGES)) break
                 if (System.currentTimeMillis() >= deadline) return true
+                if (channels != null) {
+                    page = channels.next()
+                    continue
+                }
                 // One feed runs out long before hundreds: then start again from a Short just found.
                 page = if (dry == 0 && page.isNotEmpty()) feed.nextPage() else emptyList()
                 if (page.isEmpty()) page = feed.openFeed(seeds.randomOrNull() ?: seen.randomOrNull())
@@ -220,6 +234,32 @@ class AutoShortsDownloader
                 .getAllDownloadsWithItemsOnce()
                 .filter { it.download.kind == DownloadKind.SHORT && it.download.videoId in disliked }
                 .forEach { downloads.deleteDownload(it.download.videoId) }
+        }
+
+        /** The chosen channels' Shorts tabs, a page from each in turn. */
+        private class ChannelPages(
+            channelIds: Set<String>,
+        ) {
+            private val waiting =
+                ArrayDeque(channelIds.map { ChannelShortsLoader("https://www.youtube.com/channel/$it") to false })
+
+            suspend fun next(): List<ShortVideo> {
+                while (waiting.isNotEmpty()) {
+                    val (loader, started) = waiting.removeFirst()
+                    val page =
+                        try {
+                            if (started) loader.more(null) else loader.initial()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Could not read a channel's Shorts", e)
+                            continue
+                        }
+                    if (!page.exhausted) waiting.addLast(loader to true)
+                    if (page.items.isNotEmpty()) return page.items
+                }
+                return emptyList()
+            }
         }
 
         private companion object {

@@ -72,6 +72,14 @@ class AutoShortsPolicyTest {
     }
 
     @Test
+    fun sizeEstimateGrowsWithCountAndQuality() {
+        val mb = 1024L * 1024L
+        assertEquals(70 * mb, AutoShortsPolicy.estimatedBytes(0, 0))
+        assertEquals(3_500 * mb, AutoShortsPolicy.estimatedBytes(500, 480))
+        assertTrue(AutoShortsPolicy.estimatedBytes(500, 720) > AutoShortsPolicy.estimatedBytes(500, 480))
+    }
+
+    @Test
     fun manualPlanFollowsTheViewersChoices() {
         val auto = AutoShortsPolicy.manualPlan(AutoShortsSettings(), good)
         assertEquals(AutoShortsPolicy.AUTO_COUNT, auto.count)

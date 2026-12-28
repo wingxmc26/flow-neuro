@@ -9,14 +9,17 @@ import kotlinx.coroutines.flow.first
 /** The finished Short downloads as one page, newest first. */
 internal class DownloadedShortsLoader(
     private val downloadDao: DownloadDao,
+    private val excludedIds: suspend () -> Set<String> = { emptySet() },
 ) : ShortsQueueLoader {
-    override suspend fun initial(): ShortsQueuePage =
-        ShortsQueuePage(
+    override suspend fun initial(): ShortsQueuePage {
+        val excluded = excludedIds()
+        return ShortsQueuePage(
             items =
                 downloadDao
                     .getAllDownloadsWithItems()
                     .first()
                     .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus == DownloadItemStatus.COMPLETED && it.primaryFilePath != null }
+                    .filter { it.download.videoId !in excluded }
                     .sortedByDescending { it.download.createdAt }
                     .map {
                         ShortVideo(
@@ -27,6 +30,7 @@ internal class DownloadedShortsLoader(
                         )
                     },
         )
+    }
 
     override suspend fun more(cursor: String?): ShortsQueuePage = ShortsQueuePage(emptyList())
 }

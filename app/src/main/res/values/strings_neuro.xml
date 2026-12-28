@@ -30,7 +30,7 @@
     <string name="neuro_download_now">Download now</string>
     <string name="neuro_stats">Statistics</string>
     <string name="neuro_stats_queue">On phone %4$d · Downloading %1$d · Waiting %2$d · Failed %3$d</string>
-    <string name="neuro_stats_storage">Auto Shorts use %1$s · %2$s free</string>
+    <string name="neuro_stats_storage">Downloaded Shorts use %1$s · %2$s free</string>
     <string name="neuro_background_note">Android may delay background checks, especially with battery saver on. Rules are checked before a download is queued.</string>
     <string name="neuro_block_manual">Manual mode</string>
     <string name="neuro_block_paused">Paused</string>
@@ -75,4 +75,20 @@
     <string name="neuro_gallery_queued">Downloading. It will be saved to the gallery when done</string>
     <string name="neuro_progress">Downloaded %1$d / %2$d</string>
     <string name="neuro_found_only">Only %1$d of %2$d could be found. Tap Download now again for more.</string>
+    <string name="neuro_estimate">About %1$s needed (rough) · %2$s free</string>
+    <string name="neuro_pause">Pause download</string>
+    <string name="neuro_resume">Resume download</string>
+    <string name="neuro_progress_paused">Paused at %1$d / %2$d</string>
+    <string name="neuro_channels">Download from channels</string>
+    <string name="neuro_channels_all">Recommendations (no channel chosen)</string>
+    <string name="neuro_channels_count">Channels chosen: %1$d</string>
+    <string name="neuro_channels_none">Subscribe to a channel first</string>
+    <string name="neuro_channels_clear">Clear choice</string>
+    <string name="neuro_unwatched_only">Play unwatched only</string>
+    <string name="neuro_all_watched">You have watched every downloaded Short</string>
+    <string name="neuro_show_watched">Show watched too</string>
+    <string name="neuro_select">Select Shorts</string>
+    <string name="neuro_select_all">Select all</string>
+    <string name="neuro_delete_selected_confirm">Delete the selected Shorts (%1$d)?</string>
+    <string name="neuro_gallery_count">Saved to gallery: %1$d</string>
 </resources>

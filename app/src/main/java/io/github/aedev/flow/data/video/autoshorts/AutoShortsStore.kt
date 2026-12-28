@@ -25,6 +25,7 @@ data class AutoShortsState(
     val batchStartedAt: Long = 0L,
     val batchWanted: Int = 0,
     val batchRunning: Boolean = false,
+    val batchPaused: Boolean = false,
     /** Shorts to copy to the gallery as soon as their download finishes. */
     val galleryPending: Set<String> = emptySet(),
 )

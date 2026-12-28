@@ -221,10 +221,10 @@ class ShortsViewModel
         }
 
         /** Adds downloads that finished while the downloaded Shorts were open. */
-        fun appendDownloaded() {
+        fun appendDownloaded(unwatchedOnly: Boolean) {
             val controller = queue ?: return
             viewModelScope.launch(PerformanceDispatcher.diskIO) {
-                controller.appendNew(queueFactory.downloadedShorts())
+                controller.appendNew(queueFactory.downloadedShorts(unwatchedOnly))
                 if (queue === controller) publishQueue()
             }
         }

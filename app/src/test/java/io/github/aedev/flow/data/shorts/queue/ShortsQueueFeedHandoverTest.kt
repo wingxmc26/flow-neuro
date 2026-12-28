@@ -28,6 +28,7 @@ class ShortsQueueFeedHandoverTest {
             handoff = mockk(relaxed = true),
             neuroEngine = mockk(relaxed = true),
             downloadDao = mockk(relaxed = true),
+            viewHistory = mockk(relaxed = true),
         )
     }
 

@@ -39,6 +39,10 @@ data class AutoShortsSettings(
     val cleanupAfterDays: Int = 3,
     /** Read from the stored settings, not [effective]: it holds in every mode. */
     val deleteDisliked: Boolean = false,
+    /** Also held in every mode: the player skips Shorts already watched. */
+    val unwatchedOnly: Boolean = false,
+    /** Channel ids to download from; empty takes the recommendation feed. */
+    val channelIds: Set<String> = emptySet(),
     /** "Download now" choices; 0 and AUTO let the app decide. */
     val manualCount: Int = 0,
     val manualHeight: Int = 0,
@@ -177,6 +181,23 @@ object AutoShortsPolicy {
                 else -> null
             }
         return ManualPlan(if (block == null) count else 0, height, block)
+    }
+
+    /** A rough size for [count] Shorts at [height] (0 is Auto); real files vary with length and codec. */
+    fun estimatedBytes(
+        count: Int,
+        height: Int,
+    ): Long {
+        val perShort =
+            when (if (height == 0) AUTO_HEIGHT else height) {
+                in 0..144 -> 3 * MB / 2
+                in 145..240 -> 5 * MB / 2
+                in 241..360 -> 4 * MB
+                in 361..480 -> 7 * MB
+                in 481..720 -> 12 * MB
+                else -> 22 * MB
+            }
+        return perShort * if (count <= 0) AUTO_COUNT else count.coerceAtMost(MAX_MANUAL)
     }
 
     /** True when [keywords] is blank or any of them appears in one of [texts]. */

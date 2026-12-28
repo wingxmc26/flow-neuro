@@ -21,12 +21,13 @@ internal fun ShortsDownloadProgress(
     total: Int,
     busy: Boolean,
     modifier: Modifier = Modifier,
+    paused: Boolean = false,
     color: Color = LocalContentColor.current,
 ) {
-    if (!busy || total <= 0) return
+    if ((!busy && !paused) || total <= 0) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            stringResource(R.string.neuro_progress, done, total),
+            stringResource(if (paused) R.string.neuro_progress_paused else R.string.neuro_progress, done, total),
             style = MaterialTheme.typography.labelMedium,
             color = color,
         )

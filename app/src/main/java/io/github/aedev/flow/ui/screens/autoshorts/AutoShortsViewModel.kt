@@ -1,5 +1,8 @@
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import io.github.aedev.flow.data.video.storage.ShortsGalleryExporter
+import io.github.aedev.flow.data.local.ChannelSubscription
+import io.github.aedev.flow.data.local.SubscriptionRepository
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,7 +52,6 @@ data class AutoShortsUi(
     val active: Int = 0,
     val pending: Int = 0,
     val failed: Int = 0,
-    val autoBytes: Long = 0L,
     val freeBytes: Long = 0L,
     val loaded: Boolean = false,
     val batchDone: Int = 0,
@@ -58,7 +60,11 @@ data class AutoShortsUi(
     /** How many of them were found so far. */
     val batchFound: Int = 0,
     val batchBusy: Boolean = false,
-)
+    val bytes: Long = 0L,
+    val channels: List<ChannelSubscription> = emptyList(),
+) {
+    val paused: Boolean get() = state.batchPaused
+}
 
 @HiltViewModel
 class AutoShortsViewModel
@@ -72,6 +78,8 @@ class AutoShortsViewModel
         private val preferences: PlayerPreferences,
         private val liked: LikedVideosRepository,
         private val playlists: PlaylistRepository,
+        private val subscriptions: SubscriptionRepository,
+        private val gallery: ShortsGalleryExporter,
     ) : ViewModel() {
         val ui =
             combine(
@@ -82,6 +90,8 @@ class AutoShortsViewModel
                 playlists.getSavedShortsFlow(),
             ) { state, rows, _, _, _ ->
                 build(state, rows.filter { it.download.kind == DownloadKind.SHORT })
+            }.combine(subscriptions.getAllSubscriptions()) { ui, channels ->
+                ui.copy(channels = channels.filter { !it.isMusic }.sortedBy { it.channelName.lowercase() })
             }.flowOn(Dispatchers.IO)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), AutoShortsUi())
 
@@ -89,7 +99,6 @@ class AutoShortsViewModel
             state: AutoShortsState,
             rows: List<DownloadWithItems>,
         ): AutoShortsUi {
-            val autoIds = state.log.mapTo(HashSet()) { it.videoId }
             val finished = rows.filter { it.overallStatus == DownloadItemStatus.COMPLETED }
             val disliked = liked.dislikedVideoIds()
             val saved = playlists.getSavedShortsFlow().first().mapTo(HashSet()) { it.id }
@@ -108,6 +117,7 @@ class AutoShortsViewModel
                 batchTotal = state.batchWanted,
                 batchFound = batch.size,
                 batchBusy = batchBusy,
+                bytes = finished.sumOf { it.totalSize },
                 state = state,
                 shorts =
                     finished.mapNotNull { row ->
@@ -133,7 +143,6 @@ class AutoShortsViewModel
                         it.overallStatus == DownloadItemStatus.PENDING || it.overallStatus == DownloadItemStatus.PAUSED
                     },
                 failed = rows.count { it.overallStatus == DownloadItemStatus.FAILED },
-                autoBytes = finished.filter { it.download.videoId in autoIds }.sumOf { it.totalSize },
                 freeBytes = (context.getExternalFilesDir(null) ?: context.filesDir).usableSpace,
                 loaded = true,
             )
@@ -152,18 +161,67 @@ class AutoShortsViewModel
                     AutoShortsNetwork.ANY -> preferences.setDownloadOverWifiOnly(false)
                     AutoShortsNetwork.AUTO -> Unit
                 }
+                store.update { it.copy(batchPaused = false) }
                 AutoShortsWorker.runNow(context)
             }
         }
 
         fun cancelUnfinished() {
             AutoShortsWorker.stopNow(context)
-            store.update { it.copy(batchRunning = false) }
+            store.update { it.copy(batchRunning = false, batchPaused = false) }
             viewModelScope.launch {
                 downloads.allDownloads
                     .first()
                     .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus != DownloadItemStatus.COMPLETED }
                     .forEach { controller.cancel(it.download.videoId) }
+            }
+        }
+
+        /** Stops looking for more and holds every unfinished download where it is. */
+        fun pause() {
+            AutoShortsWorker.stopNow(context)
+            store.update { it.copy(batchRunning = false, batchPaused = true) }
+            viewModelScope.launch {
+                unfinishedShorts()
+                    .filter {
+                        it.overallStatus == DownloadItemStatus.PENDING || it.overallStatus == DownloadItemStatus.DOWNLOADING
+                    }.forEach { controller.pause(it.download.videoId) }
+            }
+        }
+
+        fun resume() {
+            val found = ui.value.batchFound
+            store.update { it.copy(batchPaused = false) }
+            viewModelScope.launch {
+                unfinishedShorts()
+                    .filter { it.overallStatus == DownloadItemStatus.PAUSED }
+                    .forEach { controller.resume(it.download.videoId) }
+                if (found < store.read().batchWanted) AutoShortsWorker.resume(context)
+            }
+        }
+
+        private suspend fun unfinishedShorts(): List<DownloadWithItems> =
+            downloads.allDownloads
+                .first()
+                .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus != DownloadItemStatus.COMPLETED }
+
+        fun deleteSelected(
+            ids: Set<String>,
+            onDone: () -> Unit,
+        ) {
+            viewModelScope.launch {
+                ids.forEach { downloads.deleteDownload(it) }
+                onDone()
+            }
+        }
+
+        /** [onDone] gets how many reached the gallery. */
+        fun saveToGallery(
+            ids: Set<String>,
+            onDone: (Int) -> Unit,
+        ) {
+            viewModelScope.launch {
+                onDone(ids.count { gallery.exportOrQueue(it) == true })
             }
         }
 
@@ -214,7 +272,7 @@ class AutoShortsViewModel
         /** Removes every downloaded Short, favourites included, and drops whatever is still queued. */
         fun clearAll(onDone: () -> Unit) {
             AutoShortsWorker.stopNow(context)
-            store.update { it.copy(batchRunning = false) }
+            store.update { it.copy(batchRunning = false, batchPaused = false) }
             viewModelScope.launch {
                 downloads.allDownloads
                     .first()

@@ -46,6 +46,7 @@ sealed interface ShortsQueueSource {
     /** The Shorts saved on this phone, newest first. Plays without a network and ends where they end. */
     data class Downloaded(
         val startVideoId: String = "",
+        val unwatchedOnly: Boolean = false,
     ) : ShortsQueueSource {
         override fun encode(): String = if (startVideoId.isBlank()) DOWNLOADED else "$DOWNLOADED:$startVideoId"
     }

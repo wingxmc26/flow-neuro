@@ -1,5 +1,7 @@
 package io.github.aedev.flow.data.shorts.queue
 
+import io.github.aedev.flow.data.shorts.finishedShortIds
+import io.github.aedev.flow.data.local.ViewHistory
 import io.github.aedev.flow.data.model.ShortVideo
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PlaylistRepository
@@ -26,6 +28,7 @@ class ShortsQueueLoaderFactory
         private val handoff: ShortsQueueHandoff,
         private val neuroEngine: FlowNeuroEngine,
         private val downloadDao: DownloadDao,
+        private val viewHistory: ViewHistory,
     ) {
         fun create(source: ShortsQueueSource): ShortsQueueController {
             val resolved = resolve(source)
@@ -37,7 +40,12 @@ class ShortsQueueLoaderFactory
         }
 
         /** The downloaded Shorts as they are now, for a queue that is already open. */
-        suspend fun downloadedShorts(): List<ShortVideo> = DownloadedShortsLoader(downloadDao).initial().items
+        suspend fun downloadedShorts(unwatchedOnly: Boolean): List<ShortVideo> = downloadedLoader(unwatchedOnly).initial().items
+
+        private fun downloadedLoader(unwatchedOnly: Boolean) =
+            DownloadedShortsLoader(downloadDao) {
+                if (unwatchedOnly) viewHistory.getShortProgress().finishedShortIds() else emptySet()
+            }
 
         fun resolve(source: ShortsQueueSource): ShortsQueueSource =
             if (source is ShortsQueueSource.Snapshot && handoff.peek(source.token) == null) {
@@ -84,7 +92,7 @@ class ShortsQueueLoaderFactory
         private fun loaderFor(source: ShortsQueueSource): ShortsQueueLoader =
             when (source) {
                 is ShortsQueueSource.Downloaded -> {
-                    DownloadedShortsLoader(downloadDao)
+                    downloadedLoader(source.unwatchedOnly)
                 }
 
                 ShortsQueueSource.Feed -> {

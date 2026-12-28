@@ -2,6 +2,10 @@
 
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import io.github.aedev.flow.ui.components.shared.FlowNavRow
+import io.github.aedev.flow.data.video.autoshorts.AutoShortsPolicy
+import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.Icons
 import io.github.aedev.flow.ui.components.shorts.ShortsDownloadProgress
 import android.text.format.Formatter
 import androidx.annotation.StringRes
@@ -65,6 +69,16 @@ internal fun AutoShortsScreen(
 
     fun size(bytes: Long) = Formatter.formatFileSize(context, bytes)
 
+    var choosingChannels by rememberSaveable { mutableStateOf(false) }
+    if (choosingChannels) {
+        ChannelChoiceSheet(
+            channels = ui.channels,
+            selected = settings.channelIds,
+            onSelected = { ids -> viewModel.change { it.copy(channelIds = ids) } },
+            onDismiss = { choosingChannels = false },
+        )
+    }
+
     SettingsPage(title = stringResource(R.string.neuro_auto_title), onBack = onBack) {
         header("neuro.now", R.string.neuro_download_now)
         group(key = "neuro.now.rows") {
@@ -94,11 +108,28 @@ internal fun AutoShortsScreen(
         }
         item("neuro.now.actions") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        R.string.neuro_estimate,
+                        size(AutoShortsPolicy.estimatedBytes(settings.manualCount, settings.manualHeight)),
+                        size(ui.freeBytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (ui.paused) {
+                    Button(onClick = viewModel::resume, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.neuro_resume))
+                    }
+                } else if (ui.batchBusy) {
+                    FilledTonalButton(onClick = viewModel::pause, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.neuro_pause))
+                    }
+                }
                 Button(onClick = viewModel::downloadNow, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.neuro_download_now))
                 }
-                ShortsDownloadProgress(done = ui.batchDone, total = ui.batchTotal, busy = ui.batchBusy)
-                if (!ui.batchBusy && ui.batchFound in 1 until ui.batchTotal) {
+                ShortsDownloadProgress(done = ui.batchDone, total = ui.batchTotal, busy = ui.batchBusy, paused = ui.paused)
+                if (!ui.batchBusy && !ui.paused && ui.batchFound in 1 until ui.batchTotal) {
                     Text(
                         stringResource(R.string.neuro_found_only, ui.batchFound, ui.batchTotal),
                         style = MaterialTheme.typography.bodySmall,
@@ -120,6 +151,23 @@ internal fun AutoShortsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        group(key = "neuro.channels.rows") {
+            row("neuro.channels") { shape ->
+                FlowNavRow(
+                    title = stringResource(R.string.neuro_channels),
+                    supportingText =
+                        if (settings.channelIds.isEmpty()) {
+                            stringResource(R.string.neuro_channels_all)
+                        } else {
+                            stringResource(R.string.neuro_channels_count, settings.channelIds.size)
+                        },
+                    leadingIcon = Icons.Rounded.Subscriptions,
+                    shape = shape,
+                    onClick = { choosingChannels = true },
+                )
             }
         }
 
@@ -239,7 +287,7 @@ internal fun AutoShortsScreen(
         item("neuro.stats.text") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.neuro_stats_queue, ui.active, ui.pending, ui.failed, ui.shorts.size))
-                Text(stringResource(R.string.neuro_stats_storage, size(ui.autoBytes), size(ui.freeBytes)))
+                Text(stringResource(R.string.neuro_stats_storage, size(ui.bytes), size(ui.freeBytes)))
                 Text(stringResource(R.string.neuro_background_note), style = MaterialTheme.typography.bodySmall)
             }
         }
