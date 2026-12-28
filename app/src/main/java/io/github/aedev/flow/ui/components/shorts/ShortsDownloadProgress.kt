@@ -14,15 +14,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 
-/** "12 / 50" over a bar, while a batch of Shorts is downloading. Draws nothing otherwise. */
+/** "12 / 500" over a bar, while a batch of Shorts is downloading. Draws nothing otherwise. */
 @Composable
 internal fun ShortsDownloadProgress(
     done: Int,
     total: Int,
+    busy: Boolean,
     modifier: Modifier = Modifier,
     color: Color = LocalContentColor.current,
 ) {
-    if (total <= 0) return
+    if (!busy || total <= 0) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             stringResource(R.string.neuro_progress, done, total),

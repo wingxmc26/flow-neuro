@@ -80,7 +80,7 @@ object AutoShortsPolicy {
     /** Keeps one run small, so a changed condition takes effect by the next one. */
     const val MAX_PER_RUN = 5
     const val AUTO_COUNT = 10
-    const val MAX_MANUAL = 100
+    const val MAX_MANUAL = 1000
     private const val AUTO_HEIGHT = 480
     private const val HOUR_MS = 3_600_000L
     private const val DAY_MS = 24 * HOUR_MS

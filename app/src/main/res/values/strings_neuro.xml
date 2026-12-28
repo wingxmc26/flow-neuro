@@ -29,8 +29,7 @@
     <string name="neuro_unlimited">Unlimited</string>
     <string name="neuro_download_now">Download now</string>
     <string name="neuro_stats">Statistics</string>
-    <string name="neuro_stats_queue">Active %1$d · Waiting %2$d · Failed %3$d · Ready %4$d</string>
-    <string name="neuro_stats_usage">Auto queued: %1$d in the last hour, %2$d in the last day</string>
+    <string name="neuro_stats_queue">On phone %4$d · Downloading %1$d · Waiting %2$d · Failed %3$d</string>
     <string name="neuro_stats_storage">Auto Shorts use %1$s · %2$s free</string>
     <string name="neuro_background_note">Android may delay background checks, especially with battery saver on. Rules are checked before a download is queued.</string>
     <string name="neuro_block_manual">Manual mode</string>
@@ -46,13 +45,12 @@
     <string name="neuro_offline_empty">No downloaded Shorts yet. Download one from the Shorts player, or use Auto Shorts.</string>
     <string name="neuro_delete">Delete</string>
     <string name="neuro_delete_confirm">Delete this downloaded Short from your phone?</string>
-    <string name="neuro_count">How many Shorts (empty = Auto, 10)</string>
+    <string name="neuro_count">How many Shorts (empty = 10, up to 1000)</string>
     <string name="neuro_network">Network</string>
     <string name="neuro_auto">Auto</string>
     <string name="neuro_network_wifi">Wi-Fi only</string>
     <string name="neuro_network_any">Wi-Fi + data</string>
     <string name="neuro_network_help">Choosing Wi-Fi only or Wi-Fi + data also changes the app\'s Wi-Fi only download setting.</string>
-    <string name="neuro_last_result">Last run %1$s: queued %2$d of %3$d</string>
     <string name="neuro_stop">Cancel unfinished</string>
     <string name="neuro_automatic">Automatic download</string>
     <string name="neuro_limits">Limits</string>
@@ -76,4 +74,5 @@
     <string name="neuro_gallery_failed">Could not save to gallery</string>
     <string name="neuro_gallery_queued">Downloading. It will be saved to the gallery when done</string>
     <string name="neuro_progress">Downloaded %1$d / %2$d</string>
+    <string name="neuro_found_only">Only %1$d of %2$d could be found. Tap Download now again for more.</string>
 </resources>

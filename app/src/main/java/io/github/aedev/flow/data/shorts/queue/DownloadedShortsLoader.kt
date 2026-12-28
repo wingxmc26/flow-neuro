@@ -16,7 +16,7 @@ internal class DownloadedShortsLoader(
                 downloadDao
                     .getAllDownloadsWithItems()
                     .first()
-                    .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus == DownloadItemStatus.COMPLETED }
+                    .filter { it.download.kind == DownloadKind.SHORT && it.overallStatus == DownloadItemStatus.COMPLETED && it.primaryFilePath != null }
                     .sortedByDescending { it.download.createdAt }
                     .map {
                         ShortVideo(

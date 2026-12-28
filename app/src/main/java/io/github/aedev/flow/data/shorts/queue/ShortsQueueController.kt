@@ -219,6 +219,17 @@ class ShortsQueueController(
         }
     }
 
+    /** Adds items that appeared after the queue was built, without moving the one on screen. */
+    fun appendNew(added: List<ShortVideo>): ShortsQueueChange {
+        val current = _items.value
+        val listed = current.mapTo(HashSet()) { it.id }
+        val fresh = added.filter { it.id !in listed }.distinctById()
+        if (fresh.isEmpty()) return ShortsQueueChange.None
+        seenIds += fresh.map { it.id }
+        _items.value = current + fresh
+        return ShortsQueueChange.ListOnly
+    }
+
     /**
      * Drops a reel an automatic filter rejected once it resolved, except the one the queue opened
      * on: the user picked that one, and removing it would slide a different short under the tap.

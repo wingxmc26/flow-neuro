@@ -96,9 +96,17 @@ internal fun DownloadedShortsScreen(
         if (autoDelete && autoDeletable.isNotEmpty()) viewModel.deleteDisliked(includeKept = false) { reload(autoDeletable) }
     }
 
-    // Rebuilt when the files on the phone no longer match the queue: a download finished or was removed.
-    LaunchedEffect(ui.loaded) {
-        if (ui.loaded && !queue.isLoading && queue.shorts.map { it.id }.toSet() != ui.shorts.map { it.id }.toSet()) reload()
+    // The player's list follows the files on the phone, so both always count the same Shorts.
+    val ids = ui.shorts.map { it.id }.toSet()
+    LaunchedEffect(ui.loaded, ids, queue.isLoading) {
+        if (!ui.loaded || queue.isLoading) return@LaunchedEffect
+        val listed = queue.shorts.map { it.id }.toSet()
+        val gone = listed - ids
+        when {
+            gone.isNotEmpty() -> reload(gone)
+
+            (ids - listed).isNotEmpty() -> if (listed.isEmpty()) reload() else player.appendDownloaded()
+        }
     }
     LaunchedEffect(menuOpen, clearRequest) {
         val pool = ShortsPlayerPool.getInstance()
@@ -118,7 +126,7 @@ internal fun DownloadedShortsScreen(
 
         ShortsDownloadProgress(
             done = ui.batchDone,
-            total = ui.batchTotal,
+            total = ui.batchTotal, busy = ui.batchBusy,
             color = PlayerScrimContent,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 16.dp, top = 52.dp, end = 16.dp),
         )
@@ -188,7 +196,7 @@ internal fun DownloadedShortsScreen(
                     }
                     ShortsDownloadProgress(
                         done = ui.batchDone,
-                        total = ui.batchTotal,
+                        total = ui.batchTotal, busy = ui.batchBusy,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     FlowRowGroup {

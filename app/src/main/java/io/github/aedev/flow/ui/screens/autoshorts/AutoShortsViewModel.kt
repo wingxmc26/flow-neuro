@@ -14,7 +14,6 @@ import io.github.aedev.flow.data.local.entity.DownloadWithItems
 import io.github.aedev.flow.data.shorts.isShortComplete
 import io.github.aedev.flow.data.video.VideoDownloadManager
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsNetwork
-import io.github.aedev.flow.data.video.autoshorts.AutoShortsPolicy
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsSettings
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsState
 import io.github.aedev.flow.data.video.autoshorts.AutoShortsStore
@@ -50,14 +49,15 @@ data class AutoShortsUi(
     val active: Int = 0,
     val pending: Int = 0,
     val failed: Int = 0,
-    val queuedLastHour: Int = 0,
-    val queuedLastDay: Int = 0,
     val autoBytes: Long = 0L,
     val freeBytes: Long = 0L,
     val loaded: Boolean = false,
     val batchDone: Int = 0,
-    /** 0 when nothing is being downloaded. */
+    /** The count the latest download asked for. */
     val batchTotal: Int = 0,
+    /** How many of them were found so far. */
+    val batchFound: Int = 0,
+    val batchBusy: Boolean = false,
 )
 
 @HiltViewModel
@@ -89,7 +89,6 @@ class AutoShortsViewModel
             state: AutoShortsState,
             rows: List<DownloadWithItems>,
         ): AutoShortsUi {
-            val now = System.currentTimeMillis()
             val autoIds = state.log.mapTo(HashSet()) { it.videoId }
             val finished = rows.filter { it.overallStatus == DownloadItemStatus.COMPLETED }
             val disliked = liked.dislikedVideoIds()
@@ -106,7 +105,9 @@ class AutoShortsViewModel
                     }
             return AutoShortsUi(
                 batchDone = batchRows.count { it.overallStatus == DownloadItemStatus.COMPLETED },
-                batchTotal = if (!batchBusy) 0 else if (state.batchRunning) state.batchWanted else batch.size,
+                batchTotal = state.batchWanted,
+                batchFound = batch.size,
+                batchBusy = batchBusy,
                 state = state,
                 shorts =
                     finished.mapNotNull { row ->
@@ -132,8 +133,6 @@ class AutoShortsViewModel
                         it.overallStatus == DownloadItemStatus.PENDING || it.overallStatus == DownloadItemStatus.PAUSED
                     },
                 failed = rows.count { it.overallStatus == DownloadItemStatus.FAILED },
-                queuedLastHour = AutoShortsPolicy.queuedLastHour(state.log, now),
-                queuedLastDay = AutoShortsPolicy.queuedLastDay(state.log, now),
                 autoBytes = finished.filter { it.download.videoId in autoIds }.sumOf { it.totalSize },
                 freeBytes = (context.getExternalFilesDir(null) ?: context.filesDir).usableSpace,
                 loaded = true,
@@ -159,6 +158,7 @@ class AutoShortsViewModel
 
         fun cancelUnfinished() {
             AutoShortsWorker.stopNow(context)
+            store.update { it.copy(batchRunning = false) }
             viewModelScope.launch {
                 downloads.allDownloads
                     .first()
@@ -214,6 +214,7 @@ class AutoShortsViewModel
         /** Removes every downloaded Short, favourites included, and drops whatever is still queued. */
         fun clearAll(onDone: () -> Unit) {
             AutoShortsWorker.stopNow(context)
+            store.update { it.copy(batchRunning = false) }
             viewModelScope.launch {
                 downloads.allDownloads
                     .first()

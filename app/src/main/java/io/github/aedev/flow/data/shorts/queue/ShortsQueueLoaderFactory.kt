@@ -1,5 +1,6 @@
 package io.github.aedev.flow.data.shorts.queue
 
+import io.github.aedev.flow.data.model.ShortVideo
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.local.SubscriptionRepository
@@ -34,6 +35,9 @@ class ShortsQueueLoaderFactory
                 acceptsDiscovery = resolved.isAlgorithmicFeed,
             )
         }
+
+        /** The downloaded Shorts as they are now, for a queue that is already open. */
+        suspend fun downloadedShorts(): List<ShortVideo> = DownloadedShortsLoader(downloadDao).initial().items
 
         fun resolve(source: ShortsQueueSource): ShortsQueueSource =
             if (source is ShortsQueueSource.Snapshot && handoff.peek(source.token) == null) {

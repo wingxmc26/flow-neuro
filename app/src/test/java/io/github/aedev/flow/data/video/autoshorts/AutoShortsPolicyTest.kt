@@ -80,5 +80,6 @@ class AutoShortsPolicyTest {
         assertEquals(AutoShortsBlock.MOBILE_DATA, AutoShortsPolicy.manualPlan(AutoShortsSettings(), mobile).block)
         val chosen = AutoShortsSettings(manualCount = 30, manualHeight = 720, manualNetwork = AutoShortsNetwork.ANY)
         assertEquals(ManualPlan(30, 720), AutoShortsPolicy.manualPlan(chosen, mobile))
+        assertEquals(500, AutoShortsPolicy.manualPlan(AutoShortsSettings(manualCount = 500), good).count)
     }
 }

@@ -21,8 +21,6 @@ data class AutoShortsState(
     val favourites: Set<String> = emptySet(),
     val lastRunAt: Long = 0L,
     val lastBlock: AutoShortsBlock? = null,
-    val lastWanted: Int = 0,
-    val lastQueued: Int = 0,
     /** The latest pass that had something to download, for the "12 / 50" bar. */
     val batchStartedAt: Long = 0L,
     val batchWanted: Int = 0,

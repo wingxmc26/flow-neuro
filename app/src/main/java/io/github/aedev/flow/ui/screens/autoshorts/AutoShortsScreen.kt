@@ -46,8 +46,6 @@ import io.github.aedev.flow.ui.components.shared.FlowFilterChip
 import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
 import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
 import io.github.aedev.flow.ui.components.shared.FlowToggleOption
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
 internal fun AutoShortsScreen(
@@ -99,15 +97,14 @@ internal fun AutoShortsScreen(
                 Button(onClick = viewModel::downloadNow, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.neuro_download_now))
                 }
-                ShortsDownloadProgress(done = ui.batchDone, total = ui.batchTotal)
-                if (ui.state.lastRunAt > 0L) {
-                    val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ui.state.lastRunAt))
+                ShortsDownloadProgress(done = ui.batchDone, total = ui.batchTotal, busy = ui.batchBusy)
+                if (!ui.batchBusy && ui.batchFound in 1 until ui.batchTotal) {
                     Text(
-                        stringResource(R.string.neuro_last_result, time, ui.state.lastQueued, ui.state.lastWanted),
+                        stringResource(R.string.neuro_found_only, ui.batchFound, ui.batchTotal),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    ui.state.lastBlock?.let { Text(stringResource(blockLabel(it)), style = MaterialTheme.typography.bodySmall) }
                 }
+                ui.state.lastBlock?.let { Text(stringResource(blockLabel(it)), style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = onOpenOffline, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.neuro_offline_title))
@@ -242,7 +239,6 @@ internal fun AutoShortsScreen(
         item("neuro.stats.text") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.neuro_stats_queue, ui.active, ui.pending, ui.failed, ui.shorts.size))
-                Text(stringResource(R.string.neuro_stats_usage, ui.queuedLastHour, ui.queuedLastDay))
                 Text(stringResource(R.string.neuro_stats_storage, size(ui.autoBytes), size(ui.freeBytes)))
                 Text(stringResource(R.string.neuro_background_note), style = MaterialTheme.typography.bodySmall)
             }

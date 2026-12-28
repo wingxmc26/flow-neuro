@@ -36,7 +36,11 @@ class AutoShortsWorker(
         val downloader =
             EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java).autoShortsDownloader()
         return try {
-            downloader.run(manual = inputData.getBoolean(KEY_MANUAL, false))
+            val manual = inputData.getBoolean(KEY_MANUAL, false)
+            // A retried run carries on with its batch instead of counting from zero again.
+            val continuing = manual && (inputData.getBoolean(KEY_CONTINUE, false) || runAttemptCount > 0)
+            val more = downloader.run(manual, continuing)
+            if (more && manual) enqueueNow(applicationContext, continuing = true)
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -50,6 +54,7 @@ class AutoShortsWorker(
         private const val PERIODIC = "auto_shorts_periodic"
         private const val NOW = "auto_shorts_now"
         private const val KEY_MANUAL = "manual"
+        private const val KEY_CONTINUE = "continue"
         private const val MAX_ATTEMPTS = 3
 
         /** Matches the schedule to [settings]; call after every settings change. */
@@ -83,14 +88,21 @@ class AutoShortsWorker(
             WorkManager.getInstance(context).cancelUniqueWork(NOW)
         }
 
-        fun runNow(context: Context) {
+        /** A new tap replaces a batch still being collected. */
+        fun runNow(context: Context) = enqueueNow(context, continuing = false)
+
+        private fun enqueueNow(
+            context: Context,
+            continuing: Boolean,
+        ) {
             val request =
                 OneTimeWorkRequestBuilder<AutoShortsWorker>()
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .setInputData(ProfileWork.data(context, workDataOf(KEY_MANUAL to true)))
+                    .setInputData(ProfileWork.data(context, workDataOf(KEY_MANUAL to true, KEY_CONTINUE to continuing)))
                     .addTag(ProfileWork.tag(context))
                     .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+            val policy = if (continuing) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW, policy, request)
         }
     }
 }

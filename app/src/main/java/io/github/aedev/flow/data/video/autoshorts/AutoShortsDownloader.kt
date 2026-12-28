@@ -1,5 +1,8 @@
 package io.github.aedev.flow.data.video.autoshorts
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import android.content.Context
 import android.os.BatteryManager
 import android.util.Log
@@ -47,19 +50,24 @@ class AutoShortsDownloader
 
         /**
          * One scheduled pass, or with [manual] a "Download now" tap: that follows the viewer's count,
-         * quality and network choices instead of the schedule and count limits.
+         * quality and network choices instead of the schedule and count limits. A large count takes
+         * longer than one worker may run, so true means [continuing] it in another one.
          */
-        suspend fun run(manual: Boolean) =
+        suspend fun run(
+            manual: Boolean,
+            continuing: Boolean = false,
+        ): Boolean =
             running.withLock {
                 cleanUp()
                 val state = store.read()
                 val now = System.currentTimeMillis()
+                val batchInProgress = state.batchRunning && now - state.batchStartedAt < BATCH_STALE_MS
                 val wanted: Int
                 val height: Int
                 val block: AutoShortsBlock?
                 if (manual) {
                     val plan = AutoShortsPolicy.manualPlan(state.settings, conditions())
-                    wanted = plan.count
+                    wanted = if (continuing && plan.block == null) state.batchWanted - queuedSince(state.batchStartedAt) else plan.count
                     height = plan.height
                     block = plan.block
                 } else {
@@ -68,16 +76,26 @@ class AutoShortsDownloader
                     height = state.settings.effective().downloadHeight
                     block = allowance.block
                 }
-                store.update { it.copy(lastRunAt = now, lastBlock = block, lastWanted = wanted, lastQueued = 0) }
-                if (wanted > 0) {
-                    store.update { it.copy(batchStartedAt = now, batchWanted = wanted, batchRunning = true) }
-                    try {
-                        queueFromFeed(state, height, wanted)
-                    } finally {
-                        store.update { it.copy(batchRunning = false) }
-                    }
+                store.update { it.copy(lastRunAt = now, lastBlock = block) }
+                if (wanted <= 0) {
+                    if (manual) store.update { it.copy(batchRunning = false) }
+                    return@withLock false
                 }
+                // A scheduled pass between two parts of a large batch must not restart its count.
+                val ownsBatch = manual || !batchInProgress
+                if (ownsBatch && !continuing) {
+                    store.update { it.copy(batchStartedAt = now, batchWanted = wanted, batchRunning = true) }
+                }
+                var more = false
+                try {
+                    more = queueFromFeed(state, height, wanted)
+                } finally {
+                    if (ownsBatch && !more) store.update { it.copy(batchRunning = false) }
+                }
+                more
             }
+
+        private fun queuedSince(startedAt: Long): Int = store.read().log.count { it.queuedAt >= startedAt }
 
         private suspend fun allowanceFor(
             state: AutoShortsState,
@@ -105,47 +123,63 @@ class AutoShortsDownloader
             )
         }
 
+        /** Queues up to [wanted] new Shorts; true when time ran out with some still to find. */
         private suspend fun queueFromFeed(
             state: AutoShortsState,
             height: Int,
             wanted: Int,
-        ) {
+        ): Boolean {
             val rules = state.settings.effective()
             // A Short queued once is never queued again, even after it was deleted.
             val seen = state.log.mapTo(HashSet()) { it.videoId }
+            val deadline = System.currentTimeMillis() + RUN_BUDGET_MS
+            val seeds = ArrayList<String>()
             var queued = 0
+            var dry = 0
             var page = feed.openFeed(null)
-            var pages = 0
-            while (queued < wanted && page.isNotEmpty() && pages < maxOf(MIN_PAGES, wanted)) {
-                for (short in page) {
+            while (queued < wanted && dry < MAX_DRY_PAGES) {
+                val before = queued
+                val fresh = page.filter { it.id !in seen && downloadDao.getDownloadWithItems(it.id) == null }
+                for (group in fresh.chunked(METADATA_PARALLEL)) {
                     if (queued >= wanted) break
-                    if (short.id in seen || downloadDao.getDownloadWithItems(short.id) != null) continue
+                    if (System.currentTimeMillis() >= deadline) return true
+                    if (conditions().freeBytes < rules.minFreeMb * BYTES_PER_MB) {
+                        store.update { it.copy(lastBlock = AutoShortsBlock.LOW_STORAGE) }
+                        return false
+                    }
                     // The reel is a Short, which keeps it out of the gallery and the video list.
-                    val video = describe(short.toVideo()).copy(isShort = true)
-                    if (feed.isBlocked(video.channelId, video.title, video.channelName)) continue
-                    if (!AutoShortsPolicy.matchesKeywords(rules.keywords, video.title, video.channelName, video.description)) continue
-                    val outcome =
-                        try {
-                            queuer.queue(video, false, height)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Could not queue ${video.id}", e)
-                            QueueOutcome.UNAVAILABLE
-                        }
-                    if (outcome == QueueOutcome.QUEUED) {
-                        queued++
+                    val videos = coroutineScope { group.map { async { describe(it.toVideo()).copy(isShort = true) } }.awaitAll() }
+                    for (video in videos) {
+                        if (queued >= wanted) break
                         seen += video.id
-                        store.update {
-                            it.copy(log = it.log + AutoShortsEntry(video.id, System.currentTimeMillis()), lastQueued = queued)
+                        if (feed.isBlocked(video.channelId, video.title, video.channelName)) continue
+                        if (!AutoShortsPolicy.matchesKeywords(rules.keywords, video.title, video.channelName, video.description)) continue
+                        val outcome =
+                            try {
+                                queuer.queue(video, false, height)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Could not queue ${video.id}", e)
+                                QueueOutcome.UNAVAILABLE
+                            }
+                        if (outcome == QueueOutcome.QUEUED) {
+                            queued++
+                            seeds += video.id
+                            store.update { it.copy(log = it.log + AutoShortsEntry(video.id, System.currentTimeMillis())) }
+                            feed.recordShown(video.id)
                         }
-                        feed.recordShown(video.id)
                     }
                 }
-                pages++
-                if (queued < wanted && pages < maxOf(MIN_PAGES, wanted)) page = feed.nextPage()
+                dry = if (queued == before) dry + 1 else 0
+                if (queued >= wanted || dry >= MAX_DRY_PAGES) break
+                if (System.currentTimeMillis() >= deadline) return true
+                // One feed runs out long before hundreds: then start again from a Short just found.
+                page = if (dry == 0 && page.isNotEmpty()) feed.nextPage() else emptyList()
+                if (page.isEmpty()) page = feed.openFeed(seeds.randomOrNull() ?: seen.randomOrNull())
             }
             Log.d(TAG, "Queued $queued of $wanted Shorts")
+            return false
         }
 
         /** Feed reels arrive as an id and a poster; title and channel come from the watch page. */
@@ -190,7 +224,11 @@ class AutoShortsDownloader
 
         private companion object {
             const val TAG = "AutoShortsDownloader"
-            const val MIN_PAGES = 4
+            const val MAX_DRY_PAGES = 12
+            const val METADATA_PARALLEL = 4
+            const val RUN_BUDGET_MS = 7 * 60_000L
+            const val BATCH_STALE_MS = 6 * 3_600_000L
+            const val BYTES_PER_MB = 1024L * 1024L
             const val METADATA_TIMEOUT_MS = 8_000L
         }
     }
