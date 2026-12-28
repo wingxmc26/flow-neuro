@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -105,6 +106,16 @@ class DownloadController
 
         /** Starts a failed download again from its stored request; blocks already on disk are reused. */
         fun retry(videoId: String) = setStatus(videoId, DownloadItemStatus.PENDING).also { waits.clear(videoId) }
+
+        /** Queues every one of [videoIds] again at once, dropping any wait, and runs the queue one time. */
+        suspend fun restart(videoIds: List<String>) {
+            videoIds.forEach {
+                waits.clear(it)
+                downloadDao.updateAllItemsStatus(it, DownloadItemStatus.PENDING)
+            }
+            waits.released.update { it + 1 }
+            if (downloadDao.hasQueuedDownloads()) kick()
+        }
 
         /**
          * Stops [videoId] and removes it with everything it wrote. The queue sees the row go and stops

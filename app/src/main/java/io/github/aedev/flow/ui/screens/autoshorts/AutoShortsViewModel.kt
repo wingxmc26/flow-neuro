@@ -162,8 +162,41 @@ class AutoShortsViewModel
                     AutoShortsNetwork.AUTO -> Unit
                 }
                 store.update { it.copy(batchPaused = false) }
-                AutoShortsWorker.runNow(context)
+                continueOrStart()
             }
+        }
+
+        /**
+         * A tap while Shorts are still unfinished carries that batch on: it retries what is waiting or
+         * failed and keeps its count, instead of starting again from zero beside it.
+         */
+        private suspend fun continueOrStart() {
+            val unfinished = unfinishedShorts()
+            val ids = unfinished.mapTo(HashSet()) { it.download.videoId }
+            val oldest =
+                store
+                    .read()
+                    .log
+                    .filter { it.videoId in ids }
+                    .minOfOrNull { it.queuedAt }
+            controller.restart(
+                unfinished
+                    .filter { it.overallStatus != DownloadItemStatus.DOWNLOADING && it.overallStatus != DownloadItemStatus.CANCELLED }
+                    .map { it.download.videoId },
+            )
+            if (oldest == null) {
+                AutoShortsWorker.runNow(context)
+                return
+            }
+            store.update { state ->
+                val queued = state.log.count { it.queuedAt >= oldest }
+                state.copy(
+                    batchStartedAt = oldest,
+                    batchWanted = maxOf(queued, state.settings.manualCount),
+                    batchRunning = true,
+                )
+            }
+            AutoShortsWorker.resume(context)
         }
 
         fun cancelUnfinished() {

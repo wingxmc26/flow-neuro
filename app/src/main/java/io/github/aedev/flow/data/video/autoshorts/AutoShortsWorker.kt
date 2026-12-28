@@ -2,6 +2,7 @@ package io.github.aedev.flow.data.video.autoshorts
 
 import android.content.Context
 import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -40,13 +41,33 @@ class AutoShortsWorker(
             // A retried run carries on with its batch instead of counting from zero again.
             val continuing = manual && (inputData.getBoolean(KEY_CONTINUE, false) || runAttemptCount > 0)
             val more = downloader.run(manual, continuing)
-            if (more && manual) enqueueNow(applicationContext, continuing = true)
-            Result.success()
+            when {
+                more && manual -> {
+                    enqueueNow(applicationContext, continuing = true)
+                    Result.success()
+                }
+
+                // A weak connection gives empty pages; try again rather than leave the rest to another tap.
+                manual && downloader.isShort() && runAttemptCount < MAX_SEARCH_ATTEMPTS -> {
+                    downloader.keepBatchOpen()
+                    Result.retry()
+                }
+
+                else -> {
+                    Result.success()
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w("AutoShortsWorker", "Run failed", e)
-            if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+            val limit = if (inputData.getBoolean(KEY_MANUAL, false)) MAX_SEARCH_ATTEMPTS else MAX_ATTEMPTS
+            if (runAttemptCount < limit) {
+                if (inputData.getBoolean(KEY_MANUAL, false)) downloader.keepBatchOpen()
+                Result.retry()
+            } else {
+                Result.success()
+            }
         }
     }
 
@@ -56,6 +77,8 @@ class AutoShortsWorker(
         private const val KEY_MANUAL = "manual"
         private const val KEY_CONTINUE = "continue"
         private const val MAX_ATTEMPTS = 3
+        private const val MAX_SEARCH_ATTEMPTS = 20
+        private const val RETRY_SECONDS = 30L
 
         /** Matches the schedule to [settings]; call after every settings change. */
         fun apply(
@@ -102,6 +125,7 @@ class AutoShortsWorker(
                 OneTimeWorkRequestBuilder<AutoShortsWorker>()
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setInputData(ProfileWork.data(context, workDataOf(KEY_MANUAL to true, KEY_CONTINUE to continuing)))
+                    .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_SECONDS, TimeUnit.SECONDS)
                     .addTag(ProfileWork.tag(context))
                     .build()
             val policy = if (continuing) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE

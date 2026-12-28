@@ -22,7 +22,7 @@ data class DownloadWait(
 
 /**
  * Downloads waiting out a failure instead of failing. Each failure in a row doubles the wait, from
- * 30 s up to an hour, and a download still failing a day after it first had to wait fails for good.
+ * 30 s up to 2 minutes for the network and 15 minutes for storage, and a download still failing a day after it first had to wait fails for good.
  * Kept in memory only: after the app restarts, every waiting download simply runs again.
  */
 @Singleton
@@ -56,7 +56,8 @@ class DownloadWaits internal constructor(
             return null
         }
         val attempt = (previous?.attempt ?: 0) + 1
-        val delay = if (reason == DownloadWaitReason.STORAGE) delayMs(attempt).coerceAtMost(STORAGE_MAX_DELAY_MS) else delayMs(attempt)
+        val longest = if (reason == DownloadWaitReason.STORAGE) STORAGE_MAX_DELAY_MS else NETWORK_MAX_DELAY_MS
+        val delay = delayMs(attempt).coerceAtMost(longest)
         return DownloadWait(reason, attempt, since, now + delay).also { waits[videoId] = it }
     }
 
@@ -87,6 +88,9 @@ class DownloadWaits internal constructor(
     internal companion object {
         const val FIRST_DELAY_MS = 30_000L
         const val MAX_DELAY_MS = 3_600_000L
+
+        // A weak connection comes back within moments, so a long backoff would only look like a stopped download.
+        const val NETWORK_MAX_DELAY_MS = 2 * 60_000L
 
         // Space is re-checked more often than the network is retried: one check costs a statfs.
         const val STORAGE_MAX_DELAY_MS = 15 * 60_000L

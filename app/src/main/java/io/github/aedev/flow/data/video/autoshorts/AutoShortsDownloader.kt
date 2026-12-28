@@ -103,6 +103,17 @@ class AutoShortsDownloader
                 more
             }
 
+        /** Whether the latest "Download now" still has Shorts to find, for a reason that may pass. */
+        fun isShort(): Boolean {
+            val state = store.read()
+            return !state.batchPaused &&
+                state.lastBlock == null &&
+                state.batchWanted > queuedSince(state.batchStartedAt)
+        }
+
+        /** Keeps the batch shown as running while another try for it is waiting. */
+        fun keepBatchOpen() = store.update { it.copy(batchRunning = true) }
+
         private fun queuedSince(startedAt: Long): Int = store.read().log.count { it.queuedAt >= startedAt }
 
         private suspend fun allowanceFor(

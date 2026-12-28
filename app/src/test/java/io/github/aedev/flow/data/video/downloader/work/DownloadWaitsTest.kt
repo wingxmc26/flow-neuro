@@ -45,6 +45,13 @@ class DownloadWaitsTest {
     }
 
     @Test
+    fun `the network is retried at least every 2 minutes`() {
+        repeat(9) { waits.hold("a", DownloadWaitReason.NETWORK) }
+
+        assertThat(waits.nextRetryInMs()).isEqualTo(DownloadWaits.NETWORK_MAX_DELAY_MS)
+    }
+
+    @Test
     fun `storage is checked again at least every 15 minutes`() {
         repeat(9) { waits.hold("a", DownloadWaitReason.STORAGE) }
 
