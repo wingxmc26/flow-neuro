@@ -16,6 +16,7 @@ internal fun PlayerPreferences.rememberNavigationVisibility(): NavigationVisibil
     val categories by categoriesNavigationEnabled.collectAsState(initial = false)
     val downloads by downloadsNavigationEnabled.collectAsState(initial = false)
     val localMedia by localMediaNavigationEnabled.collectAsState(initial = false)
+    val linkDownloader by linkDownloaderNavigationEnabled.collectAsState(initial = true)
     return NavigationVisibility(
         home = home,
         shorts = shorts,
@@ -24,5 +25,6 @@ internal fun PlayerPreferences.rememberNavigationVisibility(): NavigationVisibil
         categories = categories,
         downloads = downloads,
         localMedia = localMedia,
+        linkDownloader = linkDownloader,
     )
 }

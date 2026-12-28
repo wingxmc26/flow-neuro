@@ -68,3 +68,10 @@
 
 ## DedupingAnalyticsCollector proxies this interface, so it must stay a real interface (#2591)
 -keep interface androidx.media3.exoplayer.analytics.AnalyticsCollector
+
+## Link downloader: the engine maps JSON with Jackson and unzips Python with commons-compress by reflection
+-keep class com.yausername.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+-dontwarn org.apache.commons.compress.**

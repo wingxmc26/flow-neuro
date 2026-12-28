@@ -70,6 +70,6 @@ jobs:
             app/build/outputs/apk/foss/release/*universal*.apk
           if-no-files-found: error
 
-      - name: Run Auto Shorts unit tests
+      - name: Run Flow Neuro and navigation unit tests
         run: >
-          bash ./gradlew :app:testFossDebugUnitTest --tests 'io.github.aedev.flow.data.video.autoshorts.*' --stacktrace
+          bash ./gradlew :app:testFossDebugUnitTest --tests 'io.github.aedev.flow.data.video.autoshorts.*' --tests 'io.github.aedev.flow.data.linkdownloader.*' --tests 'io.github.aedev.flow.ui.*' --stacktrace

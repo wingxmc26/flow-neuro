@@ -207,6 +207,10 @@ android {
     }
 
     packaging {
+        // The link downloader runs Python and FFmpeg as binaries, so they must be unpacked on install.
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes +=
                 listOf(
@@ -429,6 +433,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.brotli)
+
+    // --- Link downloader: yt-dlp and FFmpeg run on the device ---
+    implementation(libs.youtubedl.android)
+    implementation(libs.youtubedl.ffmpeg)
 
     // --- Baseline profiles ---
     // Runtime installer for the merged baseline profile. AGP merges profiles shipped inside

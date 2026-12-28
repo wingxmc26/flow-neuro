@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.components.layout.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -36,6 +38,9 @@ const val LOCAL_MEDIA_ROUTE = "localMedia"
 /** The Local media tab's own copy of that page, kept apart for the same reason as [DOWNLOADS_TAB_ROUTE]. */
 const val LOCAL_MEDIA_TAB_ROUTE = "localMediaTab"
 
+/** The page that downloads a public video from a pasted link. */
+const val LINK_DOWNLOADER_ROUTE = "linkDownloader"
+
 /**
  * A root destination of the app's primary navigation.
  *
@@ -55,6 +60,7 @@ enum class FlowTab(
     Explore(6, "categories", R.string.nav_explore),
     Downloads(7, DOWNLOADS_TAB_ROUTE, R.string.nav_downloads),
     LocalMedia(8, LOCAL_MEDIA_TAB_ROUTE, R.string.nav_local_media),
+    LinkDownloader(9, LINK_DOWNLOADER_ROUTE, R.string.neuro_link_tab),
     ;
 
     companion object {
@@ -74,6 +80,7 @@ fun FlowTab.icon(selected: Boolean): ImageVector =
         FlowTab.Explore -> if (selected) Icons.Filled.Explore else Icons.Outlined.Explore
         FlowTab.Downloads -> if (selected) Icons.Filled.Download else Icons.Outlined.Download
         FlowTab.LocalMedia -> if (selected) Icons.Filled.PermMedia else Icons.Outlined.PermMedia
+        FlowTab.LinkDownloader -> if (selected) Icons.Filled.AddLink else Icons.Outlined.AddLink
     }
 
 data class NavigationVisibility(
@@ -84,6 +91,7 @@ data class NavigationVisibility(
     val categories: Boolean = false,
     val downloads: Boolean = false,
     val localMedia: Boolean = false,
+    val linkDownloader: Boolean = false,
 )
 
 /**
@@ -105,6 +113,7 @@ fun visibleFlowTabs(
             if (visibility.categories) add(FlowTab.Explore)
             if (visibility.downloads) add(FlowTab.Downloads)
             if (visibility.localMedia) add(FlowTab.LocalMedia)
+            if (visibility.linkDownloader) add(FlowTab.LinkDownloader)
         }
     return (order + DEFAULT_NAV_TAB_ORDER)
         .distinct()

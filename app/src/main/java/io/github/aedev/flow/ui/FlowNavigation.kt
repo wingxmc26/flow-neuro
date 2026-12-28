@@ -21,6 +21,7 @@ import io.github.aedev.flow.data.music.model.toVideo
 import io.github.aedev.flow.data.shorts.queue.ShortsQueueSource
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
 import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
+import io.github.aedev.flow.ui.components.layout.navigation.LINK_DOWNLOADER_ROUTE
 import io.github.aedev.flow.ui.components.layout.navigation.MediaNavigator
 import io.github.aedev.flow.ui.components.musicplayer.sheet.MusicPlayerSheetState
 import io.github.aedev.flow.ui.components.settings.LocalNewSettings
@@ -565,6 +566,10 @@ fun NavGraphBuilder.flowAppGraph(
             onBack = { navController.popBackStack() },
             onChannelClick = { channelId -> mediaNavigator.openChannel(channelId) },
         )
+    }
+
+    page(LINK_DOWNLOADER_ROUTE) {
+        io.github.aedev.flow.ui.screens.linkdownloader.LinkDownloaderScreen()
     }
 
     // Saved Shorts Grid

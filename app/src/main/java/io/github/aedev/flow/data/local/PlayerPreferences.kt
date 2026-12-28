@@ -91,7 +91,7 @@ const val DEFAULT_BACKGROUND_PLAY_ENABLED = true
 /** On until turned off: a swipe from recents has kept playback going since #1321. */
 const val DEFAULT_KEEP_PLAYING_AFTER_SWIPE = true
 
-val DEFAULT_NAV_TAB_ORDER = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8)
+val DEFAULT_NAV_TAB_ORDER = listOf(0, 1, 9, 2, 3, 4, 5, 6, 7, 8)
 
 private const val MAX_UNPLAYABLE_VIDEO_IDS = 1_000
 
@@ -251,6 +251,7 @@ class PlayerPreferences(
         val CATEGORIES_NAV_TAB_ENABLED = booleanPreferencesKey("categories_nav_tab_enabled")
         val DOWNLOADS_NAV_TAB_ENABLED = booleanPreferencesKey("downloads_nav_tab_enabled")
         val LOCAL_MEDIA_NAV_TAB_ENABLED = booleanPreferencesKey("local_media_nav_tab_enabled")
+        val LINK_DOWNLOADER_NAV_TAB_ENABLED = booleanPreferencesKey("link_downloader_nav_tab_enabled")
         val PREFERRED_LYRICS_PROVIDER = stringPreferencesKey("preferred_lyrics_provider")
         val LYRICS_PROVIDER_ORDER = stringPreferencesKey("lyrics_provider_order")
         val LYRICS_TEXT_ALIGN = stringPreferencesKey("lyrics_text_align")
@@ -2248,6 +2249,16 @@ class PlayerPreferences(
     suspend fun setDownloadsNavigationEnabled(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.DOWNLOADS_NAV_TAB_ENABLED] = enabled
+        }
+    }
+
+    val linkDownloaderNavigationEnabled: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.LINK_DOWNLOADER_NAV_TAB_ENABLED] ?: true }
+
+    suspend fun setLinkDownloaderNavigationEnabled(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.LINK_DOWNLOADER_NAV_TAB_ENABLED] = enabled
         }
     }
 
@@ -4661,6 +4672,8 @@ class PlayerPreferences(
                     ?.split(",")
                     ?.mapNotNull { it.toIntOrNull() }
                     ?.takeIf { it.isNotEmpty() }
+                    // An order saved before the link downloader existed gets it next to Shorts.
+                    ?.let { saved -> if (9 in saved) saved else saved.toMutableList().apply { add(indexOf(1) + 1, 9) } }
                     ?: DEFAULT_NAV_TAB_ORDER
             }
 
