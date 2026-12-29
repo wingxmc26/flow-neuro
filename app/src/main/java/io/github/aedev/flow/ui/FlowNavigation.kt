@@ -1,5 +1,15 @@
 package io.github.aedev.flow.ui
 
+import kotlinx.coroutines.launch
+import io.github.aedev.flow.data.local.PlayerPreferences
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
@@ -163,9 +173,26 @@ fun NavGraphBuilder.flowAppGraph(
     ) { backStackEntry ->
         val source = ShortsQueueSource.decode(backStackEntry.arguments?.getString(SHORTS_ROUTE_ARG))
         val isRootTab = source == ShortsQueueSource.Feed
-        val shorts: @Composable ((() -> Unit)?) -> Unit = { onDownloads ->
+        // The tab's own feed reopens on the Short it was left on; "" means from the top, null not read yet.
+        val context = LocalContext.current
+        val preferences = remember(context) { PlayerPreferences(context) }
+        val scope = rememberCoroutineScope()
+        var resumeId by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(isRootTab) {
+            if (isRootTab && resumeId == null) resumeId = preferences.lastShortId(downloaded = false).first()
+        }
+        val shorts: @Composable ((() -> Unit)?) -> Unit = shorts@{ onDownloads ->
+            if (isRootTab && resumeId == null) return@shorts
             ShortsScreen(
-                source = source,
+                source =
+                    resumeId
+                        ?.takeIf { isRootTab && it.isNotBlank() }
+                        ?.let { ShortsQueueSource.SeededFeed(it) }
+                        ?: source,
+                isTabRoot = isRootTab,
+                onShortSettled = { id ->
+                    if (isRootTab) scope.launch { preferences.setLastShortId(downloaded = false, videoId = id) }
+                },
                 bottomNavOverlayPadding = if (isRootTab) LocalFlowBottomInsets.current.barBottom else 0.dp,
                 onBack = {
                     navController.popBackStack()

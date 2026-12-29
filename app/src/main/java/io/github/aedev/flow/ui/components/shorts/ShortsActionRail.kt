@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NotInterested
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +48,7 @@ import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimPanel
 
 private const val DISC_SPIN_MS = 4_000
-private val RailSpacing = 16.dp
+private val RailSpacing = 10.dp
 private val RailButtonSize = 44.dp
 private val RailIconSize = 24.dp
 private val RailLabelSpacing = 2.dp
@@ -65,6 +66,8 @@ internal fun ShortsActionRail(
     isSaved: Boolean,
     saveLabel: String,
     onSaveClick: () -> Unit,
+    notInterestedLabel: String,
+    onNotInterestedClick: () -> Unit,
     shareLabel: String,
     onShareClick: () -> Unit,
     moreLabel: String,
@@ -110,6 +113,12 @@ internal fun ShortsActionRail(
             contentColor = if (isSaved) MaterialTheme.colorScheme.primary else PlayerScrimContent,
             onClick = onSaveClick,
             haptic = null,
+        )
+        ShortsRailAction(
+            icon = Icons.Rounded.NotInterested,
+            label = notInterestedLabel,
+            contentDescription = stringResource(R.string.neuro_not_interested),
+            onClick = onNotInterestedClick,
         )
         ShortsRailAction(
             icon = Icons.Outlined.Share,

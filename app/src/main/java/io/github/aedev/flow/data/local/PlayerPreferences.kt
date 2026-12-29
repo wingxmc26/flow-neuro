@@ -251,6 +251,8 @@ class PlayerPreferences(
         val CATEGORIES_NAV_TAB_ENABLED = booleanPreferencesKey("categories_nav_tab_enabled")
         val DOWNLOADS_NAV_TAB_ENABLED = booleanPreferencesKey("downloads_nav_tab_enabled")
         val LOCAL_MEDIA_NAV_TAB_ENABLED = booleanPreferencesKey("local_media_nav_tab_enabled")
+        val LAST_ONLINE_SHORT_ID = stringPreferencesKey("last_online_short_id")
+        val LAST_DOWNLOADED_SHORT_ID = stringPreferencesKey("last_downloaded_short_id")
         val LINK_DOWNLOADER_NAV_TAB_ENABLED = booleanPreferencesKey("link_downloader_nav_tab_enabled")
         val PREFERRED_LYRICS_PROVIDER = stringPreferencesKey("preferred_lyrics_provider")
         val LYRICS_PROVIDER_ORDER = stringPreferencesKey("lyrics_provider_order")
@@ -2251,6 +2253,20 @@ class PlayerPreferences(
             preferences[Keys.DOWNLOADS_NAV_TAB_ENABLED] = enabled
         }
     }
+
+    /** The Short last on screen in the tab, so reopening the app carries on from it; "" for none. */
+    fun lastShortId(downloaded: Boolean): Flow<String> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[lastShortKey(downloaded)].orEmpty() }
+
+    suspend fun setLastShortId(
+        downloaded: Boolean,
+        videoId: String,
+    ) {
+        context.playerPreferencesDataStore.edit { preferences -> preferences[lastShortKey(downloaded)] = videoId }
+    }
+
+    private fun lastShortKey(downloaded: Boolean) = if (downloaded) Keys.LAST_DOWNLOADED_SHORT_ID else Keys.LAST_ONLINE_SHORT_ID
 
     val linkDownloaderNavigationEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data

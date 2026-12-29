@@ -398,6 +398,8 @@ internal fun ShortsReelPage(
                         }
                         haptic.performHapticFeedback(toggleHapticType(nowOn = !isSaved))
                     },
+                    notInterestedLabel = if (style.showRailLabels) stringResource(R.string.neuro_not_interested) else "",
+                    onNotInterestedClick = { viewModel.notInterested(short) },
                     shareLabel = if (style.showRailLabels) stringResource(R.string.action_share) else "",
                     onShareClick = actions.onShareClick,
                     moreLabel = if (style.showRailLabels) stringResource(R.string.cd_more_options) else "",

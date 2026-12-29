@@ -116,4 +116,6 @@
     <string name="neuro_link_update_failed">Could not update the download engine.</string>
     <string name="neuro_link_about">Works with public videos from many sites. Private, sign-in only and DRM protected videos cannot be downloaded. Download only what you have the right to keep.</string>
     <string name="neuro_link_checking">Reading the link. A slow connection can take a minute.</string>
+    <string name="neuro_not_interested">Not interested</string>
+    <string name="neuro_not_interested_deleted">Not interested. Removed from this phone.</string>
 </resources>

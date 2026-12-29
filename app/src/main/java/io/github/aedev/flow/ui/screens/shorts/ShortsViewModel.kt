@@ -497,8 +497,18 @@ class ShortsViewModel
                     queue?.remove(short.id)
                     publishQueue()
 
+                    // A Short saved on this phone is deleted as well, which Undo could not bring back.
+                    val onPhone = downloads.getDownloadWithItems(short.id)?.download?.kind == DownloadKind.SHORT
+                    if (onPhone) downloads.deleteDownload(short.id)
+
                     _snackbarMessage.value =
-                        ShortsMessage(context.getString(R.string.shorts_showing_less_like_this)) { undoNotInterested(short, index, undo) }
+                        if (onPhone) {
+                            ShortsMessage(context.getString(R.string.neuro_not_interested_deleted))
+                        } else {
+                            ShortsMessage(context.getString(R.string.shorts_showing_less_like_this)) {
+                                undoNotInterested(short, index, undo)
+                            }
+                        }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error marking not interested", e)
                 }

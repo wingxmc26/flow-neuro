@@ -2,6 +2,11 @@
 
 package io.github.aedev.flow.ui.screens.autoshorts
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import io.github.aedev.flow.data.local.PlayerPreferences
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Checklist
@@ -86,14 +91,32 @@ internal fun DownloadedShortsScreen(
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var clearRequest by rememberSaveable { mutableStateOf<ClearRequest?>(null) }
     var managing by rememberSaveable { mutableStateOf(false) }
-    var anchor by remember { mutableStateOf("") }
+    // Opens on the Short that was on screen last time; null until that has been read.
+    var anchor by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val preferences = remember(context) { PlayerPreferences(context) }
+    val scope = rememberCoroutineScope()
     val unwatchedOnly = ui.state.settings.unwatchedOnly
-    val source = ShortsQueueSource.Downloaded(anchor, unwatchedOnly)
+    val source = ShortsQueueSource.Downloaded(anchor.orEmpty(), unwatchedOnly)
+
+    LaunchedEffect(ui.loaded) {
+        if (!ui.loaded || anchor != null) return@LaunchedEffect
+        val last = preferences.lastShortId(downloaded = true).first()
+        // Once watched to the end it may be filtered out; the next one down the list takes its place.
+        val newestFirst = ui.shorts.sortedByDescending { it.createdAt }
+        anchor =
+            newestFirst
+                .dropWhile { it.id != last }
+                .firstOrNull { !unwatchedOnly || !it.watched }
+                ?.id
+                .orEmpty()
+    }
 
     fun reload(removed: Set<String> = emptySet()) {
         // Carry on from the Short being watched, or the next one that survives the delete.
-        anchor = queue.shorts.drop(queue.currentIndex).firstOrNull { it.id !in removed }?.id.orEmpty()
-        player.retry(ShortsQueueSource.Downloaded(anchor, unwatchedOnly))
+        val next = queue.shorts.drop(queue.currentIndex).firstOrNull { it.id !in removed }?.id.orEmpty()
+        anchor = next
+        player.retry(ShortsQueueSource.Downloaded(next, unwatchedOnly))
     }
 
     val autoDelete = ui.state.settings.deleteDisliked
@@ -121,7 +144,7 @@ internal fun DownloadedShortsScreen(
     }
 
     // Which Shorts to skip is a stored choice, so nothing plays until it has been read.
-    if (!ui.loaded) {
+    if (!ui.loaded || anchor == null) {
         Box(Modifier.fillMaxSize().background(PlayerScrim))
         return
     }
@@ -143,6 +166,8 @@ internal fun DownloadedShortsScreen(
             bottomNavOverlayPadding = bottomPadding,
             onOnline = onOnline,
             onMore = { menuOpen = true },
+            onShortSettled = { id -> scope.launch { preferences.setLastShortId(downloaded = true, videoId = id) } },
+            isTabRoot = true,
             viewModel = player,
         )
 

@@ -77,6 +77,10 @@ fun ShortsScreen(
     onDownloads: (() -> Unit)? = null,
     onOnline: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
+    /** Reports each Short the pager comes to rest on. */
+    onShortSettled: (String) -> Unit = {},
+    /** A feed reopened where it was left is still the tab's root, so it has no way back. */
+    isTabRoot: Boolean = false,
     viewModel: ShortsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -174,6 +178,8 @@ fun ShortsScreen(
                 ShortsPipActionEffect(pagerState = pagerState, isInPip = isInPip)
 
                 LaunchedEffect(pagerState.currentPage) { viewModel.updateCurrentIndex(pagerState.currentPage) }
+                val settledId = uiState.shorts.getOrNull(pagerState.settledPage)?.id
+                LaunchedEffect(settledId) { settledId?.let(onShortSettled) }
                 LaunchedEffect(pagerState) { viewModel.restoredPage.collect { pagerState.scrollToPage(it) } }
                 LaunchedEffect(pagerState.settledPage) {
                     if (settingsSheet.isOpen && settingsSheet.targetIndex != pagerState.settledPage) settingsSheet.close()
@@ -324,7 +330,7 @@ fun ShortsScreen(
 
         ShortsTopBar(
             visible = (uiState.shorts.isNotEmpty() || onDownloads != null || onMore != null) && !isInPip,
-            showBackButton = source != ShortsQueueSource.Feed && onOnline == null,
+            showBackButton = !isTabRoot && source != ShortsQueueSource.Feed && onOnline == null,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
             onSearch = onSearch,
