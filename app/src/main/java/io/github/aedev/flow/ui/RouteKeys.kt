@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui
 import io.github.aedev.flow.ui.components.layout.navigation.DOWNLOADS_ROUTE
 import io.github.aedev.flow.ui.components.layout.navigation.DOWNLOADS_TAB_ROUTE
 import io.github.aedev.flow.ui.components.layout.navigation.LOCAL_MEDIA_ROUTE
+import io.github.aedev.flow.ui.components.layout.navigation.LINK_DOWNLOADER_ROUTE
 import io.github.aedev.flow.ui.components.layout.navigation.LOCAL_MEDIA_TAB_ROUTE
 import io.github.aedev.flow.ui.screens.history.HISTORY_ROUTE_PATTERN
 import io.github.aedev.flow.ui.screens.recap.RecapRoutes
@@ -51,6 +52,7 @@ private val ROUTE_KEYS: Map<String, String> =
         DOWNLOADS_ROUTE to DOWNLOADS_ROUTE,
         DOWNLOADS_TAB_ROUTE to DOWNLOADS_TAB_ROUTE,
         LOCAL_MEDIA_TAB_ROUTE to LOCAL_MEDIA_TAB_ROUTE,
+        LINK_DOWNLOADER_ROUTE to LINK_DOWNLOADER_ROUTE,
     )
 
 /**

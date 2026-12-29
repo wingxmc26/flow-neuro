@@ -80,7 +80,8 @@ class FlowTabTest {
 
     @Test
     fun persistedIdsNeverChange() {
-        assertEquals(DEFAULT_NAV_TAB_ORDER, FlowTab.entries.map(FlowTab::id))
+        assertEquals((0..9).toList(), FlowTab.entries.map(FlowTab::id))
+        assertEquals(FlowTab.entries.map(FlowTab::id), DEFAULT_NAV_TAB_ORDER.sorted())
         FlowTab.entries.forEach { tab -> assertEquals(tab, FlowTab.fromId(tab.id)) }
     }
 
