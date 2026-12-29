@@ -1,0 +1,26 @@
+name: Flow Neuro release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Flow Neuro APK run whose APKs are published
+        required: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Publish the APKs of a finished build
+        run: |
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n flow-neuro-apk -D apks
+          sha=$(gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json headSha -q .headSha)
+          gh release create "neuro-build-$RUN_ID" apks/*.apk -R "$GITHUB_REPOSITORY" --target "$sha" --latest \
+            --title "Flow Neuro build $RUN_ID" \
+            --notes "arm64-v8a is the smaller file and fits most phones. universal fits every phone."
