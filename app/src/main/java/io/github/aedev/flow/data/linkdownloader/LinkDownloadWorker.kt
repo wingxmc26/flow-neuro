@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class LinkDownload(
     val id: UUID,
@@ -62,7 +64,8 @@ class LinkDownloadWorker(
                 var percent = 0
                 val download =
                     async {
-                        engine.download(url, inputData.getInt(KEY_QUALITY, 0), directory, id.toString()) {
+                        val info = inputData.getString(KEY_INFO)
+                        engine.download(url, info, inputData.getInt(KEY_QUALITY, 0), directory, id.toString()) {
                             percent = it.toInt().coerceIn(0, 100)
                         }
                     }
@@ -84,14 +87,20 @@ class LinkDownloadWorker(
                     report.cancel()
                 }
             }
+            directory.deleteRecursively()
             Result.success()
         } catch (e: CancellationException) {
+            // Stopped by the system it runs again and resumes; cancelled by hand, the cache is cleared by Android.
             throw e
         } catch (e: Exception) {
             Log.w("LinkDownloadWorker", "Download failed", e)
-            Result.failure()
-        } finally {
-            directory.deleteRecursively()
+            // A weak connection drops; the partial file stays so the next try carries on from it.
+            if (runAttemptCount < MAX_RETRIES) {
+                Result.retry()
+            } else {
+                directory.deleteRecursively()
+                Result.failure()
+            }
         }
     }
 
@@ -125,6 +134,9 @@ class LinkDownloadWorker(
     companion object {
         private const val QUEUE = "link_downloads"
         private const val KEY_URL = "url"
+        private const val KEY_INFO = "info"
+        private const val MAX_RETRIES = 5
+        private const val RETRY_SECONDS = 30L
         private const val KEY_TITLE = "title"
         private const val KEY_QUALITY = "quality"
         private const val KEY_PERCENT = "percent"
@@ -140,7 +152,9 @@ class LinkDownloadWorker(
             val title = info.title.take(120)
             val request =
                 OneTimeWorkRequestBuilder<LinkDownloadWorker>()
-                    .setInputData(workDataOf(KEY_URL to info.url, KEY_TITLE to title, KEY_QUALITY to quality))
+                    .setInputData(
+                        workDataOf(KEY_URL to info.url, KEY_INFO to info.infoFile, KEY_TITLE to title, KEY_QUALITY to quality),
+                    ).setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_SECONDS, TimeUnit.SECONDS)
                     .addTag(QUEUE)
                     .addTag(TITLE_TAG + title)
                     .build()

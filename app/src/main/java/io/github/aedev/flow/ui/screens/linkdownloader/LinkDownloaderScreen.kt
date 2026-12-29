@@ -81,7 +81,10 @@ internal fun LinkDownloaderScreen(viewModel: LinkDownloaderViewModel = hiltViewM
                         Text(stringResource(R.string.neuro_link_check))
                     }
                 }
-                if (ui.checking) FlowLoadingIndicator()
+                if (ui.checking) {
+                    FlowLoadingIndicator()
+                    Text(stringResource(R.string.neuro_link_checking), style = MaterialTheme.typography.bodySmall)
+                }
                 ui.message?.let { Text(stringResource(messageText(it)), style = MaterialTheme.typography.bodyMedium) }
                 ui.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }

@@ -437,6 +437,7 @@ dependencies {
     // --- Link downloader: yt-dlp and FFmpeg run on the device ---
     implementation(libs.youtubedl.android)
     implementation(libs.youtubedl.ffmpeg)
+    implementation(libs.youtubedl.aria2c)
 
     // --- Baseline profiles ---
     // Runtime installer for the merged baseline profile. AGP merges profiles shipped inside

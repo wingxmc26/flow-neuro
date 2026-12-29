@@ -46,6 +46,18 @@ class LinkDownloaderViewModel
         val downloads =
             LinkDownloadWorker.downloads(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+        init {
+            viewModelScope.launch {
+                try {
+                    engine.updateIfStale()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not refresh the engine", e)
+                }
+            }
+        }
+
         fun onInput(text: String) = state.update { it.copy(input = text, info = null, message = null, detail = null) }
 
         fun chooseQuality(quality: Int) = state.update { it.copy(quality = quality) }
